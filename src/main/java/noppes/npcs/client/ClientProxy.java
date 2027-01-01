@@ -28,7 +28,6 @@ import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.recipebook.RecipeCollection;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.LightCoordsUtil;
@@ -142,7 +141,7 @@ public class ClientProxy extends CommonProxy {
    public static FontContainer Font;
    public static FontContainer LogFont;
    public static ModelData data;
-   public static PlayerModel playerModel;
+   public static HumanoidModel<?> playerModel;
    @SuppressWarnings("rawtypes") public static HumanoidArmorLayer armorLayer;
 
    // New from Unofficial (BetaZavr)
