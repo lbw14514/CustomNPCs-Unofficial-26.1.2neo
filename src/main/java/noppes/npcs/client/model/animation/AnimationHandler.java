@@ -4,6 +4,7 @@ import java.util.HashMap;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import noppes.npcs.client.model.ModelNpcPlayer;
@@ -15,9 +16,23 @@ import noppes.npcs.entity.EntityNPCInterface;
 public class AnimationHandler {
 
    private static final HashMap<Integer, AnimationBase> ANIMATIONS = new HashMap<>();
+   private static HumanoidRenderState cnpcs$renderState;
+   private static boolean cnpcs$stateSaved;
+   private static HumanoidModel.ArmPose cnpcs$savedRightArmPose;
+   private static HumanoidModel.ArmPose cnpcs$savedLeftArmPose;
+   private static boolean cnpcs$savedPassenger;
+   private static boolean cnpcs$savedCrouching;
 
-   public static void animateBipedPre(ModelData ignoredData, HumanoidModel<?> bipedModel, LivingEntity livingEntity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+   public static HumanoidRenderState getRenderState() { return cnpcs$renderState; }
+
+   public static void animateBipedPre(ModelData data, HumanoidRenderState state, HumanoidModel<?> bipedModel, LivingEntity livingEntity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
       EntityNPCInterface npc = (EntityNPCInterface) livingEntity;
+      cnpcs$renderState = state;
+      cnpcs$savedRightArmPose = state.rightArmPose;
+      cnpcs$savedLeftArmPose = state.leftArmPose;
+      cnpcs$savedPassenger = state.isPassenger;
+      cnpcs$savedCrouching = state.isCrouching;
+      cnpcs$stateSaved = true;
       bipedModel.body.x = bipedModel.body.y = bipedModel.body.z = 0.0F;
       bipedModel.body.xRot = bipedModel.body.yRot = bipedModel.body.zRot = 0.0F;
       bipedModel.hat.xRot = bipedModel.head.xRot = 0.0F;
@@ -39,12 +54,11 @@ public class AnimationHandler {
       bipedModel.rightArm.z = 0.0F;
       AnimationBase animation = getAnimationFor(npc.currentAnimation);
       if (animation != null) {
-         // 动画接口尚未迁移到 HumanoidRenderState，这里按旧擦除签名调用 有坑
          animation.animatePre(limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, livingEntity, (HumanoidModel) bipedModel, npc.animationStart);
       }
    }
 
-   public static void animateBipedPost(ModelData data, HumanoidModel<?> bipedModel, LivingEntity livingEntity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+   public static void animateBipedPost(ModelData data, HumanoidRenderState state, HumanoidModel<?> bipedModel, LivingEntity livingEntity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
       EntityNPCInterface npc = (EntityNPCInterface) livingEntity;
       if (livingEntity.isSleeping() && bipedModel.head.xRot < 0.0F) {
          bipedModel.head.xRot = 90.0F;
@@ -75,6 +89,15 @@ public class AnimationHandler {
       }
 
       copyPose(bipedModel.hat, bipedModel.head);
+      // 动画对渲染状态的临时改写在本模型 setupAnim 结束后还原 避免污染护甲层与其他渲染
+      if (cnpcs$stateSaved) {
+         state.rightArmPose = cnpcs$savedRightArmPose;
+         state.leftArmPose = cnpcs$savedLeftArmPose;
+         state.isPassenger = cnpcs$savedPassenger;
+         state.isCrouching = cnpcs$savedCrouching;
+         cnpcs$stateSaved = false;
+      }
+      cnpcs$renderState = null;
    }
 
    // 26.1 ModelPart 移除了 copyFrom，用 storePose/loadPose 等价复制变换
@@ -106,11 +129,17 @@ public class AnimationHandler {
       addAnimation(14, new AniBlank());
       addAnimation(4, new AnimationBase() {
          public void animatePre(float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch, Entity entity, HumanoidModel model, int animationStart) {
-            // 26.1 蹲姿由 HumanoidRenderState.isCrouching 驱动，旧 model.crouching 开关已移除 有坑
+            HumanoidRenderState state = AnimationHandler.getRenderState();
+            if (state != null) {
+               state.isCrouching = true;
+            }
          }
 
          public void animatePost(float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch, Entity entity, HumanoidModel model, int animationStart) {
-            // 同上 26.1 模型不再保存蹲姿标志 有坑
+            HumanoidRenderState state = AnimationHandler.getRenderState();
+            if (state != null) {
+               state.isCrouching = false;
+            }
          }
       });
       addAnimation(9, new AnimationBase() {
