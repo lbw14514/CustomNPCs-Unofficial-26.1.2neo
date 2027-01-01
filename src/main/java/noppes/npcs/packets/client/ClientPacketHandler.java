@@ -56,7 +56,13 @@ CustomNpcs.debugData.start("Packets");
             showMessage.append(Component.literal(" = " + pr[0] + "/" + pr[1]));
          }
       }
-      minecraft.getToastManager().addToast(new GuiAchievement(showTitle, showMessage, msg.type));
+      GuiAchievement existing = minecraft.getToastManager().getToast(GuiAchievement.class, GuiAchievement.tokenFor(showTitle.getString(), msg.type));
+      if (existing != null) {
+         existing.updateMessage(showTitle, showMessage);
+      }
+      else {
+         minecraft.getToastManager().addToast(new GuiAchievement(showTitle, showMessage, msg.type));
+      }
       CustomNpcs.debugData.end("Packets");
    }
 

@@ -1,6 +1,7 @@
 package noppes.npcs.client.gui;
 
 import java.awt.Color;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.Toast;
@@ -15,10 +16,14 @@ import net.neoforged.api.distmarker.OnlyIn;
 public class GuiAchievement implements Toast {
 
    private static final Identifier TEXTURE = Identifier.withDefaultNamespace("textures/gui/toasts.png");
+   private static final long DISPLAY_TIME_MS = 5000L;
 
-   protected final String title;
-   protected final String subtitle;
+   protected String title;
+   protected String subtitle;
    protected final int type;
+   private long lastChanged;
+   private boolean changed = true;
+   private Visibility wantedVisibility = Visibility.HIDE;
 
    public GuiAchievement(Component titleIn, Component subtitleComponent, int typeIn) {
       title = titleIn.getString();
@@ -26,13 +31,28 @@ public class GuiAchievement implements Toast {
       type = typeIn;
    }
 
+   public static Object tokenFor(String title, int type) {
+      return ChatFormatting.stripFormatting(title) + "|" + type;
+   }
+
+   public void updateMessage(Component titleIn, Component subtitleComponent) {
+      title = titleIn.getString();
+      subtitle = subtitleComponent == null ? null : subtitleComponent.getString();
+      changed = true;
+   }
+
    @Override
    public Visibility getWantedVisibility() {
-      return Visibility.SHOW;
+      return wantedVisibility;
    }
 
    @Override
    public void update(ToastManager manager, long fullyVisibleForMs) {
+      if (changed) {
+         lastChanged = fullyVisibleForMs;
+         changed = false;
+      }
+      wantedVisibility = fullyVisibleForMs - lastChanged < DISPLAY_TIME_MS ? Visibility.SHOW : Visibility.HIDE;
    }
 
    @Override
@@ -45,11 +65,11 @@ public class GuiAchievement implements Toast {
          color2 = new Color(0xFF000000).getRGB();
       }
       graphics.text(font, title, 18, 7, color1);
-      graphics.text(font, subtitle, 18, 18, color2);
+      if (subtitle != null) { graphics.text(font, subtitle, 18, 18, color2); }
    }
 
    @Override
    public Object getToken() {
-      return title + "|" + subtitle + "|" + type;
+      return tokenFor(title, type);
    }
 }
