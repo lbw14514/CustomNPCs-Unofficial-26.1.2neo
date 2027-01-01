@@ -67,6 +67,11 @@ public class GuiNpcCompanionTalents extends GuiNPCInterface {
             break;
          }
          case 3: Packets.sendServer(new SPacketCompanionOpenInv()); break;
+         case 4: {
+            NoppesUtilServer.setEditingNpc(player, npc);
+            CustomNpcs.proxy.openGui(npc, EnumGuiType.CompanionTrader, null);
+            break;
+         }
          default: {
             if (button.id >= 10) {
                selected = button;

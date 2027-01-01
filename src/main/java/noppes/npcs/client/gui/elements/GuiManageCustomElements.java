@@ -32,7 +32,6 @@ import noppes.npcs.client.renderer.obj.ModelBuffer;
 import noppes.npcs.client.renderer.obj.ParameterizedModel;
 import noppes.npcs.fluids.CustomFluid;
 import noppes.npcs.shared.client.gui.GuiBasic;
-import noppes.npcs.shared.client.gui.GuiTextAreaScreen;
 import noppes.npcs.shared.client.gui.components.GuiButtonNop;
 import noppes.npcs.shared.client.gui.components.GuiCustomScrollNop;
 import noppes.npcs.shared.client.gui.listeners.ICustomScrollListener;
@@ -165,32 +164,44 @@ public class GuiManageCustomElements extends GuiBasic implements ICustomScrollLi
     }
 
     private void openEditor(boolean isNew) {
-        if (scrollSubtypes.hasSelected()) {
-            ICustomElement element = null;
-            if (!isNew) {
-                if (!scrollElements.hasSelected()) { return; }
-                element = existingElements.get(scrollElements.getNormalSelected());
-                if (element == null) { return; }
-            }
-            CompoundTag data = element == null ? getDefaultElementNbt() : element.getCustomNbt().getMCNBT().copy();
-            pendingElementNew = element == null;
-            pendingElementOldName = element == null ? null : element.getCustomName();
-            setSubGui(new GuiTextAreaScreen(0, NBTJsonUtil.Convert(data)).enableHighlighting());
+        if (!scrollSubtypes.hasSelected()) { return; }
+        ICustomElement element = null;
+        if (!isNew) {
+            if (!scrollElements.hasSelected()) { return; }
+            element = existingElements.get(scrollElements.getNormalSelected());
+            if (element == null) { return; }
+        }
+        CompoundTag data = element == null ? getDefaultElementNbt() : element.getCustomNbt().getMCNBT().copy();
+        pendingElementNew = element == null;
+        pendingElementOldName = element == null ? null : element.getCustomName();
+        // 简单方块用原版专用编辑器 其余子类型用结构化字段表单
+        if (currentType == 0 && scrollSubtypes.getSelectedIndex() == 0) {
+            setSubGui(new SubGuiElementBlockSimple(data, element));
+        }
+        else {
+            setSubGui(new SubGuiElementForm(data));
         }
     }
 
     @Override
     public void subGuiClosed(Screen subgui) {
-        if (subgui instanceof GuiTextAreaScreen gui && gui.text != null) {
-            boolean isNew = pendingElementNew;
-            String oldName = pendingElementOldName;
+        CompoundTag edited = null;
+        if (subgui instanceof SubGuiElementBlockSimple gui && gui.isSaved()) { edited = gui.getNbtData(); }
+        else if (subgui instanceof SubGuiElementForm gui && gui.isCompleted()) { edited = gui.getNbtData(); }
+        if (edited == null) {
+            // 取消 ESC 或无法编辑时不保存
             pendingElementNew = false;
             pendingElementOldName = null;
-            try {
-                saveElementNbt(currentType, isNew ? null : oldName, NBTJsonUtil.Convert(gui.text));
-            } catch (Exception e) { LogWriter.error("Failed saving custom element", e); }
-            init();
+            return;
         }
+        boolean isNew = pendingElementNew;
+        String oldName = pendingElementOldName;
+        pendingElementNew = false;
+        pendingElementOldName = null;
+        try {
+            saveElementNbt(currentType, isNew ? null : oldName, edited);
+        } catch (Exception e) { LogWriter.error("Failed saving custom element", e); }
+        init();
     }
 
     private CompoundTag getDefaultElementNbt() {
@@ -279,7 +290,7 @@ public class GuiManageCustomElements extends GuiBasic implements ICustomScrollLi
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTicks);
-        drawPreviewSlot(graphics, partialTicks);
+        if (!hasSubGui()) { drawPreviewSlot(graphics, partialTicks); }
     }
 
     @Override

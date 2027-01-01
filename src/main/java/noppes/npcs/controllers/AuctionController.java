@@ -161,7 +161,8 @@ public class AuctionController implements IAuctionHandler {
             return;
         }
         // Check if already the highest bidder
-        if (lot.getCurrentBidderName() != null && lot.getCurrentBidderName().equals(player.getName())) {
+        // 名字存的是 String 不能用 Component 比较
+        if (lot.getCurrentBidderName() != null && lot.getCurrentBidderName().equals(player.getName().getString())) {
             player.sendSystemMessage(Component.translatable("auction.message.bid.already.highest"));
             return;
         }

@@ -53,6 +53,17 @@ public class GuiNpcCompanionStats extends GuiNPCInterface implements IGuiData {
       }
    }
 
+   public static Component getJobName(EnumCompanionJobs job) {
+      if (job == null) { return Component.translatable("gui.none"); }
+      return switch (job) {
+         case SHOP -> Component.translatable("job.shop");
+         case FARMER -> Component.translatable("job.farmer");
+         case GUARD -> Component.translatable("job.guard");
+         case NONE -> Component.translatable("job.none");
+         default -> Component.translatable("gui.none");
+      };
+   }
+
    public static final Identifier GUI_ICONS_LOCATION = Identifier.fromNamespaceAndPath("minecraft", "textures/gui/icons.png");
    protected final RoleCompanion role;
    protected boolean isEating = false;
@@ -83,7 +94,7 @@ public class GuiNpcCompanionStats extends GuiNPCInterface implements IGuiData {
       addLabel(4, x, y += 12, Component.translatable("companion.level").append(": ")
               .append("" + role.getTotalLevel()));
       addLabel(5, x, y + 12, Component.translatable("job.name").append(": ")
-              .append(Component.translatable("gui.none")));
+              .append(getJobName(role.job.getType())));
       addTopMenu(role, this, 1);
    }
 
@@ -96,6 +107,11 @@ public class GuiNpcCompanionStats extends GuiNPCInterface implements IGuiData {
             break;
          }
          case 3: Packets.sendServer(new SPacketCompanionOpenInv()); break;
+         case 4: {
+            NoppesUtilServer.setEditingNpc(player, npc);
+            CustomNpcs.proxy.openGui(npc, EnumGuiType.CompanionTrader, null);
+            break;
+         }
       }
    }
 

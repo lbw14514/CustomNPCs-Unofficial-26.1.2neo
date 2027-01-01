@@ -40,6 +40,7 @@ public class GuiNpcCompanionInv extends GuiContainerNPCInterface<ContainerNPCCom
       switch (button.id) {
          case 1: CustomNpcs.proxy.openGui(npc, EnumGuiType.Companion, null); break;
          case 2: CustomNpcs.proxy.openGui(npc, EnumGuiType.CompanionTalent, null); break;
+         case 4: CustomNpcs.proxy.openGui(npc, EnumGuiType.CompanionTrader, null); break;
       }
    }
 

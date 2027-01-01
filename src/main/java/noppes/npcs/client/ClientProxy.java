@@ -89,6 +89,7 @@ import noppes.npcs.client.gui.player.*;
 import noppes.npcs.client.gui.player.companion.GuiNpcCompanionInv;
 import noppes.npcs.client.gui.player.companion.GuiNpcCompanionStats;
 import noppes.npcs.client.gui.player.companion.GuiNpcCompanionTalents;
+import noppes.npcs.client.gui.player.companion.GuiNpcCompanionTrader;
 import noppes.npcs.client.gui.questtypes.SubGuiNpcQuestTypeItem;
 import noppes.npcs.client.gui.roles.SubGuiNpcBankSetup;
 import noppes.npcs.client.gui.roles.GuiNpcFollowerSetup;
@@ -325,9 +326,17 @@ public class ClientProxy extends CommonProxy {
             break;
          }
          case ManageMail: returnGui = new GuiNpcManageMail(preEvent.npc); break;
-         case CompanionTrader:
-            // 旧版与 26.1 均无同伴商人界面类且 CompanionTrader 无交易数据 保持返回 null 不误接其它界面
+         case CompanionTrader: {
+            // 原版无同伴交易数据 界面只展示职业信息 npc 缺失时回退正在编辑的同伴
+            EntityNPCInterface traderNpc = preEvent.npc;
+            if (traderNpc == null && mc.player != null) {
+               traderNpc = NoppesUtilServer.getEditingNpc(mc.player);
+            }
+            if (traderNpc != null && traderNpc.role instanceof noppes.npcs.roles.RoleCompanion) {
+               returnGui = new GuiNpcCompanionTrader(traderNpc);
+            }
             break;
+         }
          case ManageGame: returnGui = new GuiYellowDialogEditor(); break;
          case EditClientScript: returnGui = new GuiScriptClient(); break;
          case PermissionsEdit: returnGui = new GuiPermissionsEdit(); break;
