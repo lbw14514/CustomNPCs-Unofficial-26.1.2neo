@@ -61,7 +61,6 @@ public class GuiMailmanWrite extends GuiContainerNPCInterface<ContainerMail>
    protected static final Identifier mRansom = Identifier.fromNamespaceAndPath(CustomNpcs.MODID, "textures/gui/mail/ransom.png");
    protected static final Identifier mTable = Identifier.fromNamespaceAndPath(CustomNpcs.MODID, "textures/gui/mail/table.png");
    protected static final Identifier mSendBox = Identifier.fromNamespaceAndPath(CustomNpcs.MODID, "textures/gui/mail/send_box.png");
-   protected static final Identifier widgets = Identifier.parse("textures/gui/widgets.png");
    public static PlayerMail mail = new PlayerMail();
    public static Screen parent;
 
@@ -1493,7 +1492,7 @@ public class GuiMailmanWrite extends GuiContainerNPCInterface<ContainerMail>
                graphics.fillGradient(3, 3, 21, 21,
                        new Color(0xC0101010).getRGB(),
                        new Color(0xD0101010).getRGB());
-               graphics.blit(RenderPipelines.GUI_TEXTURED, widgets, 0, 0, (float)(0), (float)(22), 24, 24, 256, 256);
+               graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("widget/slot_frame"), 0, 0, 24, 24);
                matrixStack.popMatrix();
                if (!menu.canEdit && !menu.canSend && mail.ransom > 0) {
                   GuiBasic.renderStackInGUI(graphics, slot.getItem(), px + 4, py + 4, 0.0f, 1.0f, null);

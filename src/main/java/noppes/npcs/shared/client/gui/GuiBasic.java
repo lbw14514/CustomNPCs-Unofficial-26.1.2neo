@@ -486,6 +486,10 @@ public abstract class GuiBasic extends Screen implements IGuiInterface {
    @Override
    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
       if (drawDefaultBackground) { super.extractBackground(graphics, mouseX, mouseY, partialTicks); }
+      renderBackgroundTexture(graphics);
+   }
+
+   protected void renderBackgroundTexture(GuiGraphicsExtractor graphics) {
       if (background != null) {
          org.joml.Matrix3x2fStack matrixStack = graphics.pose();
          matrixStack.pushMatrix();
@@ -521,6 +525,13 @@ public abstract class GuiBasic extends Screen implements IGuiInterface {
       }
    }
 
+   public static void extractSubGuiBackground(Screen subgui, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
+      if (subgui instanceof GuiBasic basic) { basic.renderBackgroundTexture(graphics); }
+      else if (subgui instanceof GuiBasicContainer<?> container && !container.drawDefaultBackground) {
+         container.extractBackground(graphics, mouseX, mouseY, partialTicks);
+      }
+   }
+
    @Override
    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
       org.joml.Matrix3x2fStack matrixStack = graphics.pose();
@@ -540,6 +551,7 @@ public abstract class GuiBasic extends Screen implements IGuiInterface {
       }
       try { super.extractRenderState(graphics, x, y, partialTicks); } catch (Exception ignored) { }
       if (wrapper.subgui != null) {
+         extractSubGuiBackground(wrapper.subgui, graphics, mouseX, mouseY, partialTicks);
          matrixStack.translate(0.0F, 0.0F);
          wrapper.subgui.extractRenderState(graphics, mouseX, mouseY, partialTicks);
          matrixStack.translate(0.0F, 0.0F);

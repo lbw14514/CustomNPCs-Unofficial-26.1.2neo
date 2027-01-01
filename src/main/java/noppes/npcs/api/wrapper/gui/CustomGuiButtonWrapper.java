@@ -33,7 +33,7 @@ public class CustomGuiButtonWrapper extends CustomGuiComponentWrapper implements
       texture.setId(id);
       texture.setSize(getWidth(), getHeight());
       texture.setRepeatingTexture(200, 20, 3);
-      texture.setTexture("textures/gui/widgets.png");
+      texture.setTexture("minecraft:widget/button");
       texture.setTextureOffset(0, 46);
       setTextureHoverOffset(20);
    }

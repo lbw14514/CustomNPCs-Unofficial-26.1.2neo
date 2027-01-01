@@ -424,7 +424,8 @@ public final class WorldOverlayRenderer {
 
     private static void vertex(VertexConsumer consumer, Matrix4f matrix, float x, float y, float z, float u, float v,
                                float red, float green, float blue, float alpha) {
-        consumer.addVertex(matrix, x, y, z).setColor(red, green, blue, alpha).setUv(u, v).setNormal(0.0f, 0.0f, 1.0f);
+        consumer.addVertex(matrix, x, y, z).setColor(red, green, blue, alpha).setUv(u, v)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT).setNormal(0.0f, 0.0f, 1.0f);
     }
 
     private static final class PreviewModelState extends BlockModelRenderState {

@@ -5,6 +5,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import noppes.npcs.NPCSpawning;
+import noppes.npcs.controllers.SpawnController;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -18,6 +19,14 @@ public class NoiseChunkGeneratorMixin {
       method = {"spawnOriginalMobs"}
    )
    private void spawnOriginalMobs(WorldGenRegion region, CallbackInfo ci) {
+      // 世界创建阶段控制器还没准备好或没有自然生成数据 直接跳过自定义生成 原版逻辑不受影响
+      if (SpawnController.instance == null || SpawnController.instance.data.isEmpty()) {
+         return;
+      }
+      NoiseBasedChunkGenerator generator = (NoiseBasedChunkGenerator)(Object)this;
+      if (generator.generatorSettings().value().disableMobGeneration()) {
+         return;
+      }
       ChunkPos chunkpos = region.getCenter();
       int x = chunkpos.getMinBlockX();
       int z = chunkpos.getMinBlockZ();

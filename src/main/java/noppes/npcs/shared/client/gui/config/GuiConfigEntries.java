@@ -388,6 +388,7 @@ public class GuiConfigEntries extends GuiBasic
             hoverText.clear();
             org.joml.Matrix3x2fStack matrixStack = graphics.pose();
             matrixStack.translate(0.0F, 0.0F);
+            GuiBasic.extractSubGuiBackground(wrapper.subgui, graphics, mouseX, mouseY, partialTicks);
             wrapper.subgui.extractRenderState(graphics, mouseX, mouseY, partialTicks);
             matrixStack.translate(0.0F, 0.0F);
         } else {

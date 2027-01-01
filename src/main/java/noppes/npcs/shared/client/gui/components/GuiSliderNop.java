@@ -102,19 +102,10 @@ public class GuiSliderNop extends AbstractWidget implements IComponentGui {
 
    @Override
    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
-      Identifier widgets = Identifier.fromNamespaceAndPath("minecraft", "textures/gui/widgets.png");
       int tint = GuiLegacyCompat.color(1.0F, 1.0F, 1.0F, alpha);
-      int h0 = height / 2;
-      int h1 = height - h0;
-      int x = getX();
-      int y = getY();
-      int wp = width / 2;
-      // background
-      graphics.blit(RenderPipelines.GUI_TEXTURED, widgets, x, y, (float)(0), (float)(46), wp, h0, 256, 256, tint); // left up
-      graphics.blit(RenderPipelines.GUI_TEXTURED, widgets, x, y + h0, (float)(0), (float)(66 - h1), wp, h1, 256, 256, tint); // left down
-      graphics.blit(RenderPipelines.GUI_TEXTURED, widgets, x + wp, y, (float)(200 - wp), (float)(46), wp, h0, 256, 256, tint); // right up
-      graphics.blit(RenderPipelines.GUI_TEXTURED, widgets, x + wp, y + h0, (float)(200 - wp), (float)(66 - h1), wp, h1, 256, 256, tint); // right down
-      // scroll
+      boolean highlighted = active && (isHovered || isFocused() || isDrag);
+      Identifier bg = Identifier.withDefaultNamespace(highlighted ? "widget/slider_highlighted" : "widget/slider");
+      graphics.blitSprite(RenderPipelines.GUI_TEXTURED, bg, getX(), getY(), getWidth(), getHeight(), tint);
       renderBg(graphics);
       GuiButtonNop.renderString(graphics, getMessage(), getX(), getY(), getX() + getWidth(), getY() + getHeight(),
               getFGColor() | Mth.ceil(alpha * 255.0F) << 24, showShadow, EnumAlignText.CENTER, false, customFont);
@@ -175,19 +166,11 @@ public class GuiSliderNop extends AbstractWidget implements IComponentGui {
 
    public void renderBg(GuiGraphicsExtractor graphics) {
       if (visible) {
-         int lvt_4_1_ = (isHovered || isFocused() ? 2 : 1) * 20;
          int x = getX() + (int)((double)sliderValue * (double)(getWidth() - 8));
          int y = getY();
-         int h0 = getHeight() / 2;
-         int h1 = getHeight() - h0;
-         // left top side
-         graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("minecraft", "textures/gui/widgets.png"), x, y, (float)(0), (float)(46 + lvt_4_1_), 4, h0, 256, 256);
-         // left bottom side
-         graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("minecraft", "textures/gui/widgets.png"), x, y + h0, (float)(0), (float)(66 + lvt_4_1_ - h1), 4, h1, 256, 256);
-         // right top side
-         graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("minecraft", "textures/gui/widgets.png"), x + 4, y, (float)(196), (float)(46 + lvt_4_1_), 4, h0, 256, 256);
-         // right bottom side
-         graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("minecraft", "textures/gui/widgets.png"), x + 4, y + h0, (float)(196), (float)(66 + lvt_4_1_ - h1), 4, h1, 256, 256);
+         boolean highlighted = active && (isHovered || isFocused() || isDrag);
+         Identifier handle = Identifier.withDefaultNamespace(highlighted ? "widget/slider_handle_highlighted" : "widget/slider_handle");
+         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, handle, x, y, 8, getHeight(), GuiLegacyCompat.color(1.0F, 1.0F, 1.0F, alpha));
       }
    }
 

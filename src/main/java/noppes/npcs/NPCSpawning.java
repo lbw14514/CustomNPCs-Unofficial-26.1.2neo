@@ -17,6 +17,7 @@ import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.AbortableIterationConsumer.Continuation;
+import net.minecraft.util.random.WeightedRandom;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -49,15 +50,23 @@ public class NPCSpawning {
 
    // Is called when the world has the ability to summon an entity
    public static void performLevelGenSpawning(ServerLevelAccessor level, Biome biome, int x, int z, RandomSource rand) {
-      if (!(biome.getMobSettings().getCreatureProbability() >= 1.0F) && !(biome.getMobSettings().getCreatureProbability() < 0.0F) &&
-              SpawnController.instance.hasSpawnList(level.registryAccess().lookupOrThrow(Registries.BIOME).getKey(biome))) {
+      SpawnController controller = SpawnController.instance;
+      // 新世界创建阶段 SpawnController 可能还没初始化或没有生成数据 不能继续访问 registryAccess
+      if (controller == null || controller.data.isEmpty()) {
+         return;
+      }
+      Identifier biomeKey = level.registryAccess().lookupOrThrow(Registries.BIOME).getKey(biome);
+      if (biomeKey == null || !controller.hasSpawnList(biomeKey)) {
+         return;
+      }
+      if (!(biome.getMobSettings().getCreatureProbability() >= 1.0F) && !(biome.getMobSettings().getCreatureProbability() < 0.0F)) {
          int tries = 0;
          while(rand.nextFloat() < biome.getMobSettings().getCreatureProbability()) {
             ++tries;
             if (tries > 20) {
                break;
             }
-            SpawnData data = SpawnController.instance.getRandomSpawnData(level.registryAccess().lookupOrThrow(Registries.BIOME).getKey(biome));
+            SpawnData data = getRandomSpawnData(controller, biomeKey, rand);
             int size = 16;
             int j1 = x + rand.nextInt(size);
             int k1 = z + rand.nextInt(size);
@@ -82,36 +91,39 @@ public class NPCSpawning {
    // Called every tick
    @SuppressWarnings({"rawtypes", "unchecked"})
    public static void findChunksForSpawning(ServerLevel level) {
-      if (!SpawnController.instance.data.isEmpty() && level.getGameTime() % 400L == 0L) {
-         EntitySectionStorage sectionManager = ((IPersistentEntitySectionManagerMixin) ((IServerLevelMixin) level).getEntityManager()).getSectionStorage();
-         ChunkMap chunkManager = level.getChunkSource().chunkMap;
-         List<ChunkHolder> list = new ArrayList<>(((IChunkMapMixin) chunkManager).getVisibleChunkMap().values());
-         Collections.shuffle(list);
-         for (ChunkHolder chunkHolder : list) {
-            LevelChunk levelchunk = chunkHolder.getTickingChunk();
-            if (levelchunk == null) { break; }
-            ChunkPos pos = levelchunk.getPos();
-            Biome biome = level.getBiome(pos.getWorldPosition()).value();
-            if (SpawnController.instance.hasSpawnList(level.registryAccess().lookupOrThrow(Registries.BIOME).getKey(biome))) {
-               AABB bb = new AABB(pos.getMinBlockX(), 0.0D, pos.getMinBlockZ(), pos.getMaxBlockX(), (level.getMaxY() + 1), pos.getMaxBlockZ());
-               List<Entity> entities = Lists.newArrayList();
-               sectionManager.getEntities(EntityType.PLAYER, bb.inflate(4.0D), (e) -> {
+      SpawnController controller = SpawnController.instance;
+      if (controller == null || controller.data.isEmpty() || level.getGameTime() % 400L != 0L) {
+         return;
+      }
+      EntitySectionStorage sectionManager = ((IPersistentEntitySectionManagerMixin) ((IServerLevelMixin) level).getEntityManager()).getSectionStorage();
+      ChunkMap chunkManager = level.getChunkSource().chunkMap;
+      List<ChunkHolder> list = new ArrayList<>(((IChunkMapMixin) chunkManager).getVisibleChunkMap().values());
+      Collections.shuffle(list);
+      for (ChunkHolder chunkHolder : list) {
+         LevelChunk levelchunk = chunkHolder.getTickingChunk();
+         if (levelchunk == null) { break; }
+         ChunkPos pos = levelchunk.getPos();
+         Biome biome = level.getBiome(pos.getWorldPosition()).value();
+         Identifier biomeKey = level.registryAccess().lookupOrThrow(Registries.BIOME).getKey(biome);
+         if (biomeKey != null && controller.hasSpawnList(biomeKey)) {
+            AABB bb = new AABB(pos.getMinBlockX(), 0.0D, pos.getMinBlockZ(), pos.getMaxBlockX(), (level.getMaxY() + 1), pos.getMaxBlockZ());
+            List<Entity> entities = Lists.newArrayList();
+            sectionManager.getEntities(EntityType.PLAYER, bb.inflate(4.0D), (e) -> {
+               if (e instanceof Entity entity) { entities.add(entity); }
+               return Continuation.CONTINUE;
+            });
+            if (entities.isEmpty()) {
+               sectionManager.getEntities(CustomEntities.entityCustomNpc, bb, (e) -> {
                   if (e instanceof Entity entity) { entities.add(entity); }
                   return Continuation.CONTINUE;
                });
-               if (entities.isEmpty()) {
-                  sectionManager.getEntities(CustomEntities.entityCustomNpc, bb, (e) -> {
-                     if (e instanceof Entity entity) { entities.add(entity); }
-                     return Continuation.CONTINUE;
-                  });
-                  if (entities.size() < CustomNpcs.NpcNaturalSpawningChunkLimit) { spawnChunk(level, levelchunk); }
-               }
+               if (entities.size() < CustomNpcs.NpcNaturalSpawningChunkLimit) { spawnChunk(level, levelchunk, controller); }
             }
          }
       }
    }
 
-   private static void spawnChunk(ServerLevel level, LevelChunk chunk) {
+   private static void spawnChunk(ServerLevel level, LevelChunk chunk, SpawnController controller) {
       BlockPos chunkposition = getChunk(level, chunk);
       int j1 = chunkposition.getX();
       int k1 = chunkposition.getY();
@@ -123,11 +135,17 @@ public class NPCSpawning {
          int z = l1 + (level.getRandom().nextInt(b1) - level.getRandom().nextInt(b1));
          BlockPos pos = new BlockPos(x, k1, z);
          Identifier name = level.registryAccess().lookupOrThrow(Registries.BIOME).getKey(level.getBiome(pos).value());
-         SpawnData data = SpawnController.instance.getRandomSpawnData(name);
+         SpawnData data = getRandomSpawnData(controller, name, level.getRandom());
          if (data != null && !data.getCompound().isEmpty() && canCreatureTypeSpawnAtLocation(data, level, pos)) {
             spawnData(data, level, pos);
          }
       }
+   }
+
+   private static SpawnData getRandomSpawnData(SpawnController controller, Identifier biome, RandomSource rand) {
+      if (controller == null || biome == null) { return null; }
+      List<SpawnData> list = controller.getSpawnList(biome);
+      return list != null && !list.isEmpty() ? WeightedRandom.getRandomItem(rand, list, spawn -> spawn.getWeight().asInt()).orElse(null) : null;
    }
 
    private static BlockPos getChunk(Level level, LevelChunk chunk) {

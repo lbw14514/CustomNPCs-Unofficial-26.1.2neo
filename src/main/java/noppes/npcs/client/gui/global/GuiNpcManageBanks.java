@@ -174,8 +174,7 @@ public class GuiNpcManageBanks
       }
       // lock settings
       addButton(8, x0 + 182, y, "")
-              .setTexture(Identifier.fromNamespaceAndPath("minecraft", "textures/gui/widgets.png")) // lock
-              .setUV(bank.owner.isEmpty() ? 20 : 0, 146, 20, 20)
+              .setSprite(Identifier.withDefaultNamespace(bank.owner.isEmpty() ? "widget/unlocked_button" : "widget/locked_button"))
               .withSize(20, 20)
               .setIsVisible(!selected.getString().isEmpty() && bank.isPublic)
               .setHoverTexts(hoverOwner);

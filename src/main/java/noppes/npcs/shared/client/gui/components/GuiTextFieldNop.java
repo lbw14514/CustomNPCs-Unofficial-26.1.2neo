@@ -203,7 +203,7 @@ public class GuiTextFieldNop extends EditBox implements IComponentGui {
    public boolean mouseClicked(double mouseX, double mouseY, int mouseButton) {
       if (!enabled || !visible) { return false; }
       boolean wasFocused = isFocused();
-      setFocused(isHovered);
+      setFocused(isMouseOver(mouseX, mouseY));
       boolean clicked = super.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(mouseX, mouseY, new net.minecraft.client.input.MouseButtonInfo(mouseButton, 0)), false);
       if (!wasFocused && isFocused()) {
          unfocus();
@@ -242,6 +242,7 @@ public class GuiTextFieldNop extends EditBox implements IComponentGui {
 
    @Override
    public void extractWidgetRenderState(@Nonnull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
+      isHovered = visible && mouseX >= getX() && mouseX < getX() + width && mouseY >= getY() && mouseY < getY() + height;
       if (!visible) { return; }
       if (isFocused() && activeTextfield != this) { setFocused(false); }
       setTextColor(getTextColor());

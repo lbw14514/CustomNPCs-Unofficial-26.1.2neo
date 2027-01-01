@@ -21,9 +21,9 @@ import javax.annotation.Nonnull;
 public class GuiCustomContainer extends GuiBasicContainer<ContainerChestCustom> {
 
     private static final Identifier BACK_TEXTURE = Identifier.fromNamespaceAndPath(CustomNpcs.MODID, "textures/gui/smallbg.png");
-    private static final Identifier TABS_TEXTURE = Identifier.parse("textures/gui/container/creative_inventory/tabs.png");
+    private static final Identifier SCROLLER_SPRITE = Identifier.withDefaultNamespace("container/creative_inventory/scroller");
     private static final Identifier ROW_TEXTURE = Identifier.parse("textures/gui/container/creative_inventory/tab_items.png");
-    private static final Identifier LOCK_TEXTURE = Identifier.parse("textures/gui/widgets.png");
+    private static final Identifier LOCK_SPRITE = Identifier.withDefaultNamespace("widget/locked_button");
     private static final Identifier SLOT_TEXTURE = Identifier.fromNamespaceAndPath(CustomNpcs.MODID, "textures/gui/slot.png");
 
     private final int guiColor;
@@ -122,12 +122,12 @@ public class GuiCustomContainer extends GuiBasicContainer<ContainerChestCustom> 
             int u = left + 173;
             int v = top + 15 + scrollH;
             hoverScroll = mouseX >= u && mouseX <= u + 12 && mouseY >= v && mouseY <= v + 15;
-            graphics.blit(RenderPipelines.GUI_TEXTURED, TABS_TEXTURE, u, v, (float)(hoverScroll ? 244 : 232), (float)(0), 12, 15, 256, 256);
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SCROLLER_SPRITE, u, v, 12, 15);
         }
 
         // Lock icon
         if (!lock.isEmpty()) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, LOCK_TEXTURE, left + 164 + (isMany ? 16 : 0), top - 8, (float)(0), (float)(146), 20, 20, 256, 256);
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, LOCK_SPRITE, left + 164 + (isMany ? 16 : 0), top - 8, 20, 20);
         }
     }
 

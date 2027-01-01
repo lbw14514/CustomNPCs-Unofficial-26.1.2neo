@@ -123,7 +123,6 @@ public class GuiBuilderTools extends GuiBasicContainer<ContainerBuilderSettings>
                     new AABB(-0.5d * builder.region[0], -0.5d * builder.region[1], -0.5d * builder.region[2],
                             0.5d * builder.region[0], 0.5d * builder.region[1], 0.5d * builder.region[2]), r, g, b, 1.0F);
         }
-        matrixStack.popMatrix();
         super.renderBg(graphics, partialTicks, mouseX, mouseY);
     }
 

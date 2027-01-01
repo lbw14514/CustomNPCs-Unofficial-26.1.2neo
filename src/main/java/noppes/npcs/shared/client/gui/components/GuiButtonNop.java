@@ -67,6 +67,9 @@ public class GuiButtonNop extends Button implements IComponentGui {
    protected int wait = 0;
 
    public Identifier texture = null;
+   protected Identifier sprite = null;
+   protected Identifier spriteHighlighted = null;
+   protected Identifier spriteDisabled = null;
    public int txrX = 0;
    public int txrY = 0;
    public int txrW = 200;
@@ -199,11 +202,19 @@ public class GuiButtonNop extends Button implements IComponentGui {
             graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, 0xFF202020);
             graphics.fill(x, y, x + width, y + height, 0xFFA0A0A0);
          }
-         if (texture == null) {
-            try {
-               graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("minecraft", "textures/gui/widgets.png"), x, y, 0.0F, (float) (state * 20), width, height, 256, 256, bgTint);
-            }
-            catch (Exception ignored) { }
+         if (sprite != null) {
+            Identifier current = sprite;
+            boolean highlighted = active && isHoveredOrFocused() && (listener == null || !listener.hasSubGui());
+            if (!active && spriteDisabled != null) { current = spriteDisabled; }
+            else if (highlighted && spriteHighlighted != null) { current = spriteHighlighted; }
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, current, x, y, width, height, bgTint);
+         }
+         else if (texture == null) {
+            Identifier bg = !active ? Identifier.withDefaultNamespace("widget/button_disabled") :
+                    (isHoveredOrFocused() && (listener == null || !listener.hasSubGui()) ?
+                            Identifier.withDefaultNamespace("widget/button_highlighted") :
+                            Identifier.withDefaultNamespace("widget/button"));
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, bg, x, y, width, height, bgTint);
          }
          else {
             matrixStack.pushMatrix();
@@ -576,6 +587,13 @@ public class GuiButtonNop extends Button implements IComponentGui {
 
    public GuiButtonNop setTexture(Identifier resource) {
       texture = resource;
+      return this;
+   }
+
+   public GuiButtonNop setSprite(Identifier resource) {
+      sprite = resource;
+      spriteHighlighted = Identifier.fromNamespaceAndPath(resource.getNamespace(), resource.getPath() + "_highlighted");
+      spriteDisabled = Identifier.fromNamespaceAndPath(resource.getNamespace(), resource.getPath() + "_disabled");
       return this;
    }
 

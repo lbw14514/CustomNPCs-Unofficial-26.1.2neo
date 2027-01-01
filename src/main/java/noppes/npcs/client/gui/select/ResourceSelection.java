@@ -358,15 +358,11 @@ public abstract class ResourceSelection
         PackRepository repos = Minecraft.getInstance().getResourcePackRepository();
         for (Pack pack : repos.getSelectedPacks()) {
             if (pack == null) { continue; }
-            try {
-                PackResources packResources = pack.open();
-                tasks.add(() -> {
-                    Map<String, TreeMap<Identifier, Long>> local = new TreeMap<>();
-                    scanPackResources(local, suffix, packResources);
-                    return local;
-                });
-            } catch (Exception ignored) {
-            }
+            tasks.add(() -> {
+                Map<String, TreeMap<Identifier, Long>> local = new TreeMap<>();
+                scanPack(local, suffix, pack);
+                return local;
+            });
         }
         /* Custom mod resources */
         tasks.add(() -> {
@@ -409,7 +405,7 @@ public abstract class ResourceSelection
 
     private static void addFile(Map<String, TreeMap<Identifier, Long>> map,
                                 String suffix, Identifier location, long size) {
-        if (!suffix.isEmpty() && !location.getPath().toLowerCase().endsWith(suffix)) {
+        if (!suffix.isEmpty() && !location.getPath().toLowerCase().endsWith(suffix.toLowerCase())) {
             return;
         }
         TreeMap<Identifier, Long> domain = map.computeIfAbsent(location.getNamespace(), k -> new TreeMap<>());
@@ -418,24 +414,78 @@ public abstract class ResourceSelection
 
     private static void addFile(Map<String, TreeMap<Identifier, Long>> map,
                                 String suffix, String path, long size) {
-        if (path == null || !path.contains("assets")) {
+        Identifier location = parseAssetLocation(path);
+        if (location == null) {
             return;
         }
-        if (!suffix.isEmpty() && !path.toLowerCase().endsWith(suffix)) {
-            return;
+        addFile(map, suffix, location, size);
+    }
+
+    // 只接受 assets/ 开头的资源条目 取第一段 assets/ 之后的 namespace 和 path 再用 Identifier 校验合法性
+    private static Identifier parseAssetLocation(String rawPath) {
+        if (rawPath == null || rawPath.isEmpty()) {
+            return null;
         }
-        path = path.replace('\\', '/');
-        path = path.substring(path.lastIndexOf("assets") + 7);
-        int split = path.indexOf("/");
-        if (split <= 0) {
-            return;
+        String path = rawPath.replace('\\', '/');
+        int start;
+        if (path.startsWith("assets/")) {
+            start = 7;
+        } else {
+            int slash = path.indexOf("/assets/");
+            if (slash < 0) {
+                return null;
+            }
+            start = slash + 8;
         }
+        int split = path.indexOf('/', start);
+        if (split <= start || split >= path.length() - 1) {
+            return null;
+        }
+        String namespace = path.substring(start, split);
+        String resourcePath = path.substring(split + 1);
+        return Identifier.tryParse(namespace + ":" + resourcePath);
+    }
+
+    // 直接读 Pack 的 ResourcesSupplier 拿到文件路径 不调用 pack.open 避免触发 NeoForge 资源包解析和刷屏警告
+    private static void scanPack(Map<String, TreeMap<Identifier, Long>> map, String suffix, Pack pack) {
         try {
-            addFile(map, suffix,
-                    Identifier.fromNamespaceAndPath(path.substring(0, split), path.substring(split + 1)),
-                    size);
+            Object supplier = getPrivateField(pack, "resources");
+            if (supplier == null) {
+                return;
+            }
+            Object content = getPrivateField(supplier, "content");
+            if (content instanceof File file) {
+                progressFile(map, suffix, file);
+                return;
+            }
+            if (content instanceof Path path) {
+                progressPath(map, suffix, path);
+                return;
+            }
+            PackResources resources = findPackResources(supplier);
+            if (resources instanceof FilePackResources || resources instanceof VanillaPackResources) {
+                scanPackResources(map, suffix, resources);
+            }
         } catch (Exception ignored) {
         }
+    }
+
+    private static PackResources findPackResources(Object supplier) {
+        for (Class<?> c = supplier.getClass(); c != null; c = c.getSuperclass()) {
+            for (Field f : c.getDeclaredFields()) {
+                if (!PackResources.class.isAssignableFrom(f.getType())) {
+                    continue;
+                }
+                try {
+                    f.setAccessible(true);
+                    if (f.get(supplier) instanceof PackResources resources) {
+                        return resources;
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return null;
     }
 
 
@@ -488,11 +538,6 @@ if (packResources instanceof FilePackResources filePack) {
                                 String suffix,
                                 Path path) {
         if (path == null) return;
-        String p = path.toString();
-        if (!p.startsWith("assets")) return;
-        p = p.substring(7);
-        if (!p.contains("/")) return;
-
         long size = 0L;
         try {
             BasicFileAttributes attrs = Files.readAttributes(path, BasicFileAttributes.class);
@@ -500,21 +545,7 @@ if (packResources instanceof FilePackResources filePack) {
         } catch (Exception e) {
             LogWriter.info("Error create png file path: " + e);
         }
-
-        try {
-            Identifier location = Identifier.fromNamespaceAndPath(p.substring(0, p.indexOf("/")), p.substring(p.indexOf("/") + 1));
-            if (!suffix.isEmpty() && !location.getPath().toLowerCase().endsWith(suffix.toLowerCase())) return;
-
-            TreeMap<Identifier, Long> domain = map.get(location.getNamespace());
-            if (domain == null) {
-                map.put(location.getNamespace(), domain = new TreeMap<>());
-            } else {
-                for (Identifier r : domain.keySet()) {
-                    if (r.getPath().equals(location.getPath())) return;
-                }
-            }
-            domain.put(location, size);
-        } catch (Exception ignored) {}
+        addFile(map, suffix, path.toString(), size);
     }
 
     private static void checkZipFile(Map<String, TreeMap<Identifier, Long>> map,
@@ -526,9 +557,10 @@ if (packResources instanceof FilePackResources filePack) {
             while (entries.hasMoreElements()) {
                 ZipEntry zipentry = entries.nextElement();
                 String entryName = zipentry.getName();
-                if (entryName.contains("assets")) {
-                    addFile(map, suffix, entryName, zipentry.getSize());
+                if (zipentry.isDirectory() || !entryName.startsWith("assets/")) {
+                    continue;
                 }
+                addFile(map, suffix, entryName, zipentry.getSize());
             }
         }
     }
@@ -607,7 +639,7 @@ if (packResources instanceof FilePackResources filePack) {
         PackRepository repos = Minecraft.getInstance().getResourcePackRepository();
         for (Pack pack : repos.getSelectedPacks()) {
             if (pack == null) { continue; }
-            progressPackResources(pack.open());
+            scanPack(data, suffix, pack);
         }
         /* Custom mod resources */
         checkFolder(new File(CustomNpcs.Dir, "assets"));
@@ -675,29 +707,13 @@ if (packResources instanceof FilePackResources filePack) {
 
     protected void addPath(Path path) {
         if (path == null) { return; }
-        String p = path.toString();
-        if (!p.startsWith("assets")) { return; }
-        p = p.substring(7);
-        if (!p.contains("/")) { return; }
-        //Identifier location = Identifier.parse()
         long size = 0L;
         try  {
             BasicFileAttributes attrs = Files.readAttributes(path, BasicFileAttributes.class);
             size = attrs.size();
         }
         catch (Exception e) { LogWriter.info("Error create png file path: "+e); }
-        try  {
-            Identifier location = Identifier.fromNamespaceAndPath(p.substring(0, p.indexOf("/")), p.substring(p.indexOf("/") + 1));
-            if (!suffix.isEmpty() && !location.getPath().toLowerCase().endsWith(suffix.toLowerCase())) { return; }
-            if (!data.containsKey(location.getNamespace())) { data.put(location.getNamespace(), new TreeMap<>()); }
-            else {
-                for (Identifier r : data.get(location.getNamespace()).keySet()) {
-                    if (r.getPath().equals(location.getPath())) { return; }
-                }
-            }
-            data.get(location.getNamespace()).put(location, size);
-        }
-        catch (Exception ignored) {}
+        addFile(path.toString(), size);
     }
 
     protected void addFile(Identifier location) {
@@ -723,49 +739,28 @@ if (packResources instanceof FilePackResources filePack) {
     }
 
     private void addFile(String path, long size) {
-        if (path == null || !path.contains("assets") || (!suffix.isEmpty() && !path.toLowerCase().endsWith(suffix.toLowerCase()))) { return; }
-        if (path.contains("\\")) {
-            List<String> list = new ArrayList<>();
-            while (path.contains("\\")) {
-                list.add(path.substring(0, path.indexOf("\\")));
-                path = path.substring(path.indexOf("\\") + 1);
-            }
-            list.add(path);
-            StringBuilder pathBuilder = new StringBuilder();
-            for (String p : list) {
-                pathBuilder.append(p).append("/");
-            }
-            path = pathBuilder.toString();
-            path = path.substring(0, path.length() - 1);
+        Identifier res = parseAssetLocation(path);
+        if (res == null) { return; }
+        if (!suffix.isEmpty() && !res.getPath().toLowerCase().endsWith(suffix.toLowerCase())) { return; }
+        String domain = res.getNamespace();
+        TreeMap<Identifier, Long> files = data.computeIfAbsent(domain, k -> new TreeMap<>());
+        for (Identifier r : files.keySet()) {
+            if (r.getPath().equals(res.getPath())) { return; }
         }
-        path = path.substring(path.lastIndexOf("assets") + 7);
-        String domain = path.substring(0, path.indexOf("/"));
-        if (domain.isEmpty()) { return; }
-        path = path.substring(path.indexOf("/") + 1);
-        Identifier res = Identifier.fromNamespaceAndPath(domain, path);
-        if (!data.containsKey(domain)) {
-            data.put(domain, new TreeMap<>());
-        } else {
-            for (Identifier r : data.get(domain).keySet()) {
-                if (r.getPath().equals(path)) { return; }
-            }
-        }
-        data.get(domain).put(res, size);
+        files.put(res, size);
     }
 
     private void checkZipFile(ZipFile zip) throws IOException {
         if (zip == null) { return; }
-        Enumeration<? extends ZipEntry> entries = zip.entries();
-        while (entries.hasMoreElements()) {
-            ZipEntry zipentry = entries.nextElement();
-            String entryName = zipentry.getName();
-            int a = entryName.indexOf("assets");
-            int t = entryName.indexOf("texture", a);
-            if (a != -1 && t != -1) {
+        try (ZipFile open = zip) {
+            Enumeration<? extends ZipEntry> entries = open.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry zipentry = entries.nextElement();
+                String entryName = zipentry.getName();
+                if (zipentry.isDirectory() || !entryName.startsWith("assets/")) { continue; }
                 addFile(entryName, zipentry.getSize());
             }
         }
-        zip.close();
     }
 
     private void checkFolder(File file) {

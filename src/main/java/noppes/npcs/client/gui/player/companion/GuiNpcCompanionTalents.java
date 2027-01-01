@@ -101,11 +101,11 @@ public class GuiNpcCompanionTalents extends GuiNPCInterface {
             selected = null;
          }
       }
-      graphics.blit(RenderPipelines.GUI_TEXTURED, GuiNpcCompanionStats.GUI_ICONS_LOCATION, guiLeft + 4, guiTop + 20, (float)(10), (float)(64), 162, 5, 256, 256);
+      graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/experience_bar_background"), guiLeft + 4, guiTop + 20, 162, 5);
       if (role.currentExp > 0) {
          float v = (float) role.currentExp / (float)role.getMaxExp();
          if (v > 1.0F) { v = 1.0F; }
-         graphics.blit(RenderPipelines.GUI_TEXTURED, GuiNpcCompanionStats.GUI_ICONS_LOCATION, guiLeft + 4, guiTop + 20, (float)(10), (float)(69), (int)(v * 162.0F), 5, 256, 256);
+         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/experience_bar_progress"), 182, 5, 0, 0, guiLeft + 4, guiTop + 20, (int)(v * 162.0F), 5);
       }
       String s = role.currentExp + "\\" + role.getMaxExp();
       graphics.text(minecraft.font, s, guiLeft + imageWidth / 2 - minecraft.font.width(s) / 2, guiTop + 10, CustomNpcResourceListener.DefaultTextColor);

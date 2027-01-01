@@ -256,8 +256,7 @@ public class GuiNPCBankChest extends GuiContainerNPCInterface<ContainerNPCBank> 
       // lock
       if (menu.data.bank.isPublic) {
          addButton(9, (width - imageWidth) / 2 - 29, (height - imageHeight) / 2 + 109, "")
-                 .setTexture(Identifier.fromNamespaceAndPath("minecraft", "textures/gui/widgets.png")) // lock
-                 .setUV(menu.data.bank.owner.isEmpty() ? 20 : 0, 146, 20, 20)
+                 .setSprite(Identifier.withDefaultNamespace(menu.data.bank.owner.isEmpty() ? "widget/unlocked_button" : "widget/locked_button"))
                  .withSize(20, 20)
                  .setIsVisible(isOwner)
                  .setHoverTexts("bank.hover.settings");

@@ -24,7 +24,6 @@ import javax.annotation.Nonnull;
 
 public class GuiMenuTopIconButton extends GuiMenuTopButton {
 
-   private static final Identifier resource = Identifier.parse("textures/gui/container/creative_inventory/tabs.png");
    protected final ItemStack item;
 
    public GuiMenuTopIconButton(IGuiInterface gui, int id, Object label, int x, int y, @Nonnull ItemStack itemIn) {
@@ -39,7 +38,8 @@ public class GuiMenuTopIconButton extends GuiMenuTopButton {
       if (visible) {
          isHovered = mouseX >= getX() && mouseY >= getY() && mouseX < getX() + getWidth() && mouseY < getY() + height;
          graphics.pose().pushMatrix();
-         graphics.blit(RenderPipelines.GUI_TEXTURED, resource, getX(), getY() + (active ? 2 : 0), (float)(0), (float)(active ? 32 : 0), 28, 28, 256, 256, GuiLegacyCompat.color(1.0F, 1.0F, 1.0F, alpha));
+         Identifier sprite = Identifier.withDefaultNamespace(active ? "container/creative_inventory/tab_top_selected_1" : "container/creative_inventory/tab_top_unselected_1");
+         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, getX(), getY() + (active ? 2 : 0), 28, 28, GuiLegacyCompat.color(1.0F, 1.0F, 1.0F, alpha));
          GuiBasic.renderStackInGUI(graphics, item, getX() + 6, getY() + 10, 100.0f, 1.0f, null);
          graphics.pose().popMatrix();
       }

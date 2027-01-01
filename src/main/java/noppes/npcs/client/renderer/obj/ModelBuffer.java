@@ -83,7 +83,6 @@ public class ModelBuffer {
     }
 
     public static void submitGui(GuiGraphicsExtractor graphics, ParameterizedModel model, Matrix4f transform, int lightMap, int overlay, int argbColor, boolean blend) {
-        trimCache();
         if (model == null) { return; }
         try {
             model.submitGui(graphics, transform, lightMap, overlay, argbColor, blend);
@@ -110,7 +109,10 @@ public class ModelBuffer {
 
         String key = getKey(modelLocation, visibleMeshes, materialTextures, reverseNormals, colorMask);
         ParameterizedModel model = MODELS.get(key);
-        if (model == null) { MODELS.put(key, model = new ParameterizedModel(modelLocation, visibleMeshes, materialTextures, reverseNormals, colorMask)); }
+        if (model == null) {
+            MODELS.put(key, model = new ParameterizedModel(modelLocation, visibleMeshes, materialTextures, reverseNormals, colorMask));
+            trimCache();
+        }
         if (!model.isLoaded()) { model.load(); }
         if (!model.isLoaded()) { NOT_FOUND.add(modelLocation); return null; }
         return model;
@@ -137,10 +139,11 @@ public class ModelBuffer {
     }
 
     private static void trimCache() {
+        if (MODELS.size() <= 500) { return; }
         for (String key : new ArrayList<>(MODELS.keySet())) {
             if (MODELS.size() <= 500) { break; }
             MODELS.remove(key);
         }
-   }
+    }
 
 }

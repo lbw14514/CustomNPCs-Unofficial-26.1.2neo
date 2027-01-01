@@ -18,7 +18,6 @@ import javax.annotation.Nonnull;
 
 public class GuiCheckBoxNop extends GuiButtonNop {
 
-    private static final Identifier TEXTURE = Identifier.parse("textures/gui/checkbox.png");
     protected boolean selected;
     protected Component trueLabel;
     protected Component falseLabel;
@@ -46,7 +45,9 @@ public class GuiCheckBoxNop extends GuiButtonNop {
         matrixStack.translate((float) getX(), (float) getY());
         float s = (float) height / 20.0f;
         matrixStack.scale(s, s);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, isFocused() ? 20.0F : 0.0F, selected ? 20.0F : 0.0F, 20, 20, 64, 64, GuiLegacyCompat.color(1.0F, 1.0F, 1.0F, alpha));
+        String path = selected ? "widget/checkbox_selected" : "widget/checkbox";
+        if (isFocused()) { path += "_highlighted"; }
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace(path), 0, 0, 20, 20, GuiLegacyCompat.color(1.0F, 1.0F, 1.0F, alpha));
         matrixStack.popMatrix();
         renderString(graphics, getMessage(), getX() + height + 1, getY(), getX() + width - 1, getY() + height,
                 getFGColor() | Mth.ceil(alpha * 255.0F) << 24, showShadow, alignText, false, customFont);

@@ -3,7 +3,9 @@ package noppes.npcs.shared.client.gui.components.custom;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import noppes.npcs.api.gui.ICustomGuiComponent;
 import noppes.npcs.api.wrapper.gui.CustomGuiButtonWrapper;
 import noppes.npcs.client.gui.custom.GuiCustom;
@@ -74,11 +76,17 @@ public class CustomGuiButton extends GuiButtonNop implements IComponentCustomGui
       org.joml.Matrix3x2fStack matrixStack = graphics.pose();
       matrixStack.pushMatrix();
       matrixStack.translate((float)getX(), (float)getY());
-      int i;
-      if (component.getTexture().equals("textures/gui/widgets.png")) { i = !active ? 0 : (isHovered ? 2 : 1); }
-      else { i = isHovered ? 1 : 0; }
-      background.textureY = component.getTextureY() + i * component.getTextureHoverOffset();
-      background.extractRenderState(graphics,  - getX(), mouseY - getY(), partialTicks);
+      String texture = component.getTexture();
+      if (texture.isEmpty() || texture.equals("textures/gui/widgets.png") || texture.equals("minecraft:textures/gui/widgets.png") || texture.equals("minecraft:widget/button")) {
+         Identifier sprite = !active ? Identifier.withDefaultNamespace("widget/button_disabled") :
+                 (isHovered ? Identifier.withDefaultNamespace("widget/button_highlighted") : Identifier.withDefaultNamespace("widget/button"));
+         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, 0, 0, width, height, 0xFFFFFFFF);
+      }
+      else {
+         int i = isHovered ? 1 : 0;
+         background.textureY = component.getTextureY() + i * component.getTextureHoverOffset();
+         background.extractRenderState(graphics,  - getX(), mouseY - getY(), partialTicks);
+      }
       renderLabel(graphics);
       if (!component.getDisplayItem().isEmpty()) {
          GuiBasic.renderStackInGUI(graphics, component.getDisplayItem().getMCItemStack(),

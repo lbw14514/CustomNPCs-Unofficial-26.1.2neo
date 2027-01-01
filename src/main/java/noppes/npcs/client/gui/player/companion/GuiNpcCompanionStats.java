@@ -64,7 +64,15 @@ public class GuiNpcCompanionStats extends GuiNPCInterface implements IGuiData {
       };
    }
 
-   public static final Identifier GUI_ICONS_LOCATION = Identifier.fromNamespaceAndPath("minecraft", "textures/gui/icons.png");
+   private static final Identifier ARMOR_EMPTY_SPRITE = Identifier.withDefaultNamespace("hud/armor_empty");
+   private static final Identifier ARMOR_FULL_SPRITE = Identifier.withDefaultNamespace("hud/armor_full");
+   private static final Identifier ARMOR_HALF_SPRITE = Identifier.withDefaultNamespace("hud/armor_half");
+   private static final Identifier HEART_CONTAINER_SPRITE = Identifier.withDefaultNamespace("hud/heart/container");
+   private static final Identifier HEART_FULL_SPRITE = Identifier.withDefaultNamespace("hud/heart/full");
+   private static final Identifier HEART_HALF_SPRITE = Identifier.withDefaultNamespace("hud/heart/half");
+   private static final Identifier FOOD_EMPTY_SPRITE = Identifier.withDefaultNamespace("hud/food_empty");
+   private static final Identifier FOOD_FULL_SPRITE = Identifier.withDefaultNamespace("hud/food_full");
+   private static final Identifier FOOD_HALF_SPRITE = Identifier.withDefaultNamespace("hud/food_half");
    protected final RoleCompanion role;
    protected boolean isEating = false;
 
@@ -130,41 +138,41 @@ public class GuiNpcCompanionStats extends GuiNPCInterface implements IGuiData {
       if (role.talents.containsKey(EnumCompanionTalent.ARMOR) || max > 0) {
          for(k = 0; k < 10; ++k) {
             int x = guiLeft + 66 + k * 10;
-            if (k * 2 + 1 < max) { graphics.blit(RenderPipelines.GUI_TEXTURED, GUI_ICONS_LOCATION, x, y, (float)(34), (float)(9), 9, 9, 256, 256); }
-            if (k * 2 + 1 == max) { graphics.blit(RenderPipelines.GUI_TEXTURED, GUI_ICONS_LOCATION, x, y, (float)(25), (float)(9), 9, 9, 256, 256); }
-            if (k * 2 + 1 > max) { graphics.blit(RenderPipelines.GUI_TEXTURED, GUI_ICONS_LOCATION, x, y, (float)(16), (float)(9), 9, 9, 256, 256); }
+            if (k * 2 + 1 < max) { graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ARMOR_FULL_SPRITE, x, y, 9, 9); }
+            else if (k * 2 + 1 == max) { graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ARMOR_HALF_SPRITE, x, y, 9, 9); }
+            else { graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ARMOR_EMPTY_SPRITE, x, y, 9, 9); }
          }
          y += 10;
       }
       max = Mth.ceil(npc.getMaxHealth());
       k = (int) npc.getHealth();
-      float scale;
       if (max > 40) {
-         scale = (float)max / 40.0F;
+         float scale = (float)max / 40.0F;
          k = (int)((float)k / scale);
          max = 40;
       }
-      int i;
-      int x;
-      for(i = 0; i < max; ++i) {
-         x = guiLeft + 66 + i % 20 * 5;
-         int offset = i / 20 * 10;
-         graphics.blit(RenderPipelines.GUI_TEXTURED, GUI_ICONS_LOCATION, x, y + offset, (float)(52 + i % 2 * 5), (float)(9), i % 2 == 1 ? 4 : 5, 9, 256, 256);
-         if (k > i) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, GUI_ICONS_LOCATION, x, y + offset, (float)(52 + i % 2 * 5), (float)(0), i % 2 == 1 ? 4 : 5, 9, 256, 256);
-         }
+      int maxHalf = max;
+      int healthHalf = k;
+      int hearts = (maxHalf + 1) / 2;
+      for(int h = 0; h < hearts; ++h) {
+         int x = guiLeft + 66 + h % 10 * 10;
+         int offset = h / 10 * 10;
+         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_CONTAINER_SPRITE, x, y + offset, 9, 9);
+         int filled = healthHalf - h * 2;
+         if (filled >= 2) { graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_FULL_SPRITE, x, y + offset, 9, 9); }
+         else if (filled == 1) { graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_HALF_SPRITE, x, y + offset, 9, 9); }
       }
       k = role.foodstats.getFoodLevel();
       y += 10;
       if (max > 20) {
          y += 10;
       }
-      for(i = 0; i < 20; ++i) {
-         x = guiLeft + 66 + i % 20 * 5;
-         graphics.blit(RenderPipelines.GUI_TEXTURED, GUI_ICONS_LOCATION, x, y, (float)(16 + i % 2 * 5), (float)(27), i % 2 == 1 ? 4 : 5, 9, 256, 256);
-         if (k > i) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, GUI_ICONS_LOCATION, x, y, (float)(52 + i % 2 * 5), (float)(27), i % 2 == 1 ? 4 : 5, 9, 256, 256);
-         }
+      for(int f = 0; f < 10; ++f) {
+         int x = guiLeft + 66 + f * 10;
+         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, FOOD_EMPTY_SPRITE, x, y, 9, 9);
+         int filled = k - f * 2;
+         if (filled >= 2) { graphics.blitSprite(RenderPipelines.GUI_TEXTURED, FOOD_FULL_SPRITE, x, y, 9, 9); }
+         else if (filled == 1) { graphics.blitSprite(RenderPipelines.GUI_TEXTURED, FOOD_HALF_SPRITE, x, y, 9, 9); }
       }
    }
 

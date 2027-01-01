@@ -18,6 +18,7 @@ import com.google.gson.Gson;
 import com.mojang.blaze3d.audio.Channel;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Axis;
@@ -34,6 +35,8 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.texture.CubeMapTexture;
+import net.minecraft.client.renderer.texture.MipmapStrategy;
+import net.minecraft.client.renderer.texture.TextureContents;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -41,6 +44,7 @@ import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.metadata.texture.TextureMetadataSection;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -52,6 +56,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -157,6 +162,7 @@ import org.joml.Vector3f;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.awt.*;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.*;
@@ -169,7 +175,8 @@ public class ClientEventHandler {
     // New from Unofficial (BetaZavr)
     private static final Identifier[] BORDER = new Identifier[16];
     private static final Identifier[] COMPASS_ICONS = new Identifier[32];
-    private static final Identifier CREATIVE_TABS = Identifier.parse("textures/gui/container/creative_inventory/tabs.png");
+    private static final Identifier CREATIVE_TAB_SELECTED = Identifier.withDefaultNamespace("container/creative_inventory/tab_top_selected_1");
+    private static final Identifier CREATIVE_TAB_UNSELECTED = Identifier.withDefaultNamespace("container/creative_inventory/tab_top_unselected_1");
     private static final Identifier BOOK = Identifier.parse("textures/item/written_book.png");
 
     // Quest compass
@@ -263,14 +270,17 @@ public class ClientEventHandler {
 
                 consumer.addVertex(matrix, x1, y1, z1)
                         .setColor(r, g, b, 1.0f)
+                        .setUv(0, 0)
                         .setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
                         .setNormal(nx, ny, nz)
+                        .setLineWidth(1.0f)
                         ;
                 consumer.addVertex(matrix, x2, y2, z2)
                         .setColor(r, g, b, 1.0f)
                         .setUv(0, 0)
                         .setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
                         .setNormal(nx, ny, nz)
+                        .setLineWidth(1.0f)
                         ;
             }
         }
@@ -303,13 +313,17 @@ public class ClientEventHandler {
 
                 consumer.addVertex(matrix, x1, y1, z1)
                         .setColor(r, g, b, 1.0f)
+                        .setUv(0, 0)
                         .setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
                         .setNormal(nx, ny, nz)
+                        .setLineWidth(1.0f)
                         ;
                 consumer.addVertex(matrix, x2, y2, z2)
                         .setColor(r, g, b, 1.0f)
+                        .setUv(0, 0)
                         .setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
                         .setNormal(nx, ny, nz)
+                        .setLineWidth(1.0f)
                         ;
             }
         }
@@ -421,7 +435,39 @@ public class ClientEventHandler {
         panoramaVariant = variant;
         Identifier source = variant < 0 ? VANILLA_PANORAMA
                 : Identifier.fromNamespaceAndPath(CustomNpcs.MODID, "textures/gui/title/background/" + variant + "/panorama");
-        Minecraft.getInstance().getTextureManager().registerAndLoad(VANILLA_PANORAMA, new CubeMapTexture(source));
+        CubeMapTexture texture = variant < 0 ? new CubeMapTexture(source) : new PanoramaCubeMapTexture(source);
+        Minecraft.getInstance().getTextureManager().registerAndLoad(VANILLA_PANORAMA, texture);
+    }
+
+    // 1.20.1 自定义全景把 panorama_0..5 直接按面序装进 CubeMap 26.1 原版顺序是 _1 _3 _5 _4 _0 _2 这里改回 _0.._5
+    private static final class PanoramaCubeMapTexture extends CubeMapTexture {
+        private static final String[] SUFFIXES = new String[]{"_0.png", "_1.png", "_2.png", "_3.png", "_4.png", "_5.png"};
+
+        private PanoramaCubeMapTexture(Identifier resourceId) {
+            super(resourceId);
+        }
+
+        @Override
+        public TextureContents loadContents(ResourceManager resourceManager) throws IOException {
+            Identifier location = this.resourceId();
+            try (TextureContents first = TextureContents.load(resourceManager, location.withSuffix(SUFFIXES[0]))) {
+                int width = first.image().getWidth();
+                int height = first.image().getHeight();
+                NativeImage stackedImage = new NativeImage(width, height * 6, false);
+                first.image().copyRect(stackedImage, 0, 0, 0, 0, width, height, false, true);
+                for (int i = 1; i < 6; i++) {
+                    try (TextureContents part = TextureContents.load(resourceManager, location.withSuffix(SUFFIXES[i]))) {
+                        if (part.image().getWidth() != width || part.image().getHeight() != height) {
+                            throw new IOException("Image dimensions of cubemap '" + location
+                                    + "' sides do not match: part 0 is " + width + "x" + height
+                                    + ", but part " + i + " is " + part.image().getWidth() + "x" + part.image().getHeight());
+                        }
+                        part.image().copyRect(stackedImage, 0, 0, 0, i * height, width, height, false, true);
+                    }
+                }
+                return new TextureContents(stackedImage, new TextureMetadataSection(true, false, MipmapStrategy.MEAN, 0.0F));
+            }
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -462,11 +508,8 @@ public class ClientEventHandler {
                             matrixStack.pushMatrix();
                             matrixStack.translate(b.getX(), b.getY() + b.getWidth() - 3);
                             matrixStack.rotate((float) Math.toRadians(-90.0F));
-                            if (b.isHovered()) {
-                                graphics.blit(RenderPipelines.GUI_TEXTURED, CREATIVE_TABS, 0, 0, (float)(26), (float)(32), 26, 32, 256, 256);
-                            } else {
-                                graphics.blit(RenderPipelines.GUI_TEXTURED, CREATIVE_TABS, 0, 0, (float)(0), (float)(2), 26, 29, 256, 256);
-                            }
+                            graphics.blitSprite(RenderPipelines.GUI_TEXTURED,
+                                    b.isHovered() ? CREATIVE_TAB_SELECTED : CREATIVE_TAB_UNSELECTED, 0, 0, 26, 32);
                             matrixStack.popMatrix();
 
                             matrixStack.pushMatrix();
@@ -477,8 +520,6 @@ public class ClientEventHandler {
                             matrixStack.popMatrix();
                         })
                         .withSize(29, 26)
-                        .setTexture(CREATIVE_TABS)
-                        .setUV(0, 96, 200, 20)
                         .setHoverTexts("quest.hover.compass.settings");
                 event.addListener(button);
                 button = new GuiButtonNop(null, 151, "", x, y + 24,
@@ -488,11 +529,8 @@ public class ClientEventHandler {
                             matrixStack.pushMatrix();
                             matrixStack.translate(b.getX(), b.getY() + b.getWidth() - 3);
                             matrixStack.rotate((float) Math.toRadians(-90.0F));
-                            if (b.isHovered()) {
-                                graphics.blit(RenderPipelines.GUI_TEXTURED, CREATIVE_TABS, 0, 0, (float)(26), (float)(32), 26, 32, 256, 256);
-                            } else {
-                                graphics.blit(RenderPipelines.GUI_TEXTURED, CREATIVE_TABS, 0, 0, (float)(0), (float)(2), 26, 29, 256, 256);
-                            }
+                            graphics.blitSprite(RenderPipelines.GUI_TEXTURED,
+                                    b.isHovered() ? CREATIVE_TAB_SELECTED : CREATIVE_TAB_UNSELECTED, 0, 0, 26, 32);
                             matrixStack.popMatrix();
 
                             matrixStack.pushMatrix();
@@ -503,8 +541,6 @@ public class ClientEventHandler {
                             matrixStack.popMatrix();
                         })
                         .withSize(32, 28)
-                        .setTexture(CREATIVE_TABS)
-                        .setUV(0, 128, 200, 20)
                         .setHoverTexts("key.quest.log");
                 event.addListener(button);
             } catch (Exception e) { return; }
@@ -1052,11 +1088,11 @@ public class ClientEventHandler {
         g = 0.5f;
         consumerLine.addVertex(matrix, (float) (pHh.getX() + dx), (float) (pHh.getY() + dy), (float) (pHh.getZ() + dz))
                 .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                .setNormal(0, 0, 1)
+                .setNormal(0, 0, 1).setLineWidth(1.0f)
                 ;
         consumerLine.addVertex(matrix, (float) (pEr.getX() + dx), (float) (pEr.getY() + dy), (float) (pEr.getZ() + dz))
                 .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                .setNormal(0, 0, 1)
+                .setNormal(0, 0, 1).setLineWidth(1.0f)
                 ;
         // is direct
         if (npc.ais.directLOS != EnumSeeTarget.NORMAL && npc.ais.directLOS != EnumSeeTarget.BLIND && npc.ais.directLOS != EnumSeeTarget.NONE) {
@@ -1069,70 +1105,70 @@ public class ClientEventHandler {
             b = 0.125f;
             consumerLine.addVertex(matrix, (float) (pHh.getX() + dx), (float) (pHh.getY() + dy), (float) (pHh.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
             consumerLine.addVertex(matrix, (float) (mr.getX() + dx), (float) (mp.getY() + dy), (float) (mr.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
             consumerLine.addVertex(matrix, (float) (pHh.getX() + dx), (float) (pHh.getY() + dy), (float) (pHh.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
             consumerLine.addVertex(matrix, (float) (mr.getX() + dx), (float) (np.getY() + dy), (float) (mr.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
 
             consumerLine.addVertex(matrix, (float) (mr.getX() + dx), (float) (mp.getY() + dy), (float) (mr.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
             consumerLine.addVertex(matrix, (float) (mr.getX() + dx), (float) (np.getY() + dy), (float) (mr.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
             consumerLine.addVertex(matrix, (float) (pHh.getX() + dx), (float) (pHh.getY() + dy), (float) (pHh.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
             consumerLine.addVertex(matrix, (float) (nr.getX() + dx), (float) (mp.getY() + dy), (float) (nr.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
 
             consumerLine.addVertex(matrix, (float) (pHh.getX() + dx), (float) (pHh.getY() + dy), (float) (pHh.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
             consumerLine.addVertex(matrix, (float) (nr.getX() + dx), (float) (np.getY() + dy), (float) (nr.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
             consumerLine.addVertex(matrix, (float) (nr.getX() + dx), (float) (mp.getY() + dy), (float) (nr.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
             consumerLine.addVertex(matrix, (float) (nr.getX() + dx), (float) (np.getY() + dy), (float) (nr.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
 
             consumerLine.addVertex(matrix, (float) (mr.getX() + dx), (float) (mp.getY() + dy), (float) (mr.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
             consumerLine.addVertex(matrix, (float) (nr.getX() + dx), (float) (mp.getY() + dy), (float) (nr.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
             consumerLine.addVertex(matrix, (float) (mr.getX() + dx), (float) (np.getY() + dy), (float) (mr.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
             consumerLine.addVertex(matrix, (float) (nr.getX() + dx), (float) (np.getY() + dy), (float) (nr.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
         }
         // aggroRange
@@ -1172,11 +1208,11 @@ public class ClientEventHandler {
             b = 0.8f;
             consumerLine.addVertex(matrix, (float) (target.getX() + dx), (float) (target.getY() + target.getEyeHeight() + dy), (float) (target.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
             consumerLine.addVertex(matrix, (float) (npc.getX() + dx), (float) (npc.getY() + npc.getEyeHeight() + dy), (float) (npc.getZ() + dz))
                     .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                    .setNormal(0, 0, 1)
+                    .setNormal(0, 0, 1).setLineWidth(1.0f)
                     ;
             matrixStack.popPose();
         }
@@ -1211,11 +1247,11 @@ public class ClientEventHandler {
                                 (double) node.z + 0.5d);
                         consumerLine.addVertex(matrix, (float) (pre.x + dx), (float) (pre.y + dy), (float) (pre.z + dz))
                                 .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                                .setNormal(0, 0, 1)
+                                .setNormal(0, 0, 1).setLineWidth(1.0f)
                                 ;
                         consumerLine.addVertex(matrix, (float) (vec.x + dx), (float) (vec.y + dy), (float) (vec.z + dz))
                                 .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                                .setNormal(0, 0, 1)
+                                .setNormal(0, 0, 1).setLineWidth(1.0f)
                                 ;
                         pre = vec;
                     }
@@ -1238,11 +1274,11 @@ public class ClientEventHandler {
                     if (pre != null) {
                         consumerLine.addVertex(matrix, (float) (pre.x + dx), (float) (pre.y + dy), (float) (pre.z + dz))
                                 .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                                .setNormal(0, 0, 1)
+                                .setNormal(0, 0, 1).setLineWidth(1.0f)
                                 ;
                         consumerLine.addVertex(matrix, (float) (vec.x + dx), (float) (vec.y + dy), (float) (vec.z + dz))
                                 .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                                .setNormal(0, 0, 1)
+                                .setNormal(0, 0, 1).setLineWidth(1.0f)
                                 ;
                     }
                     pre = vec;
@@ -1253,11 +1289,11 @@ public class ClientEventHandler {
             if (type && pre != null && vec != null) {
                 consumerLine.addVertex(matrix, (float) (pre.x + dx), (float) (pre.y + dy), (float) (pre.z + dz))
                         .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                        .setNormal(0, 0, 1)
+                        .setNormal(0, 0, 1).setLineWidth(1.0f)
                         ;
                 consumerLine.addVertex(matrix, (float) (vec.x + dx), (float) (vec.y + dy), (float) (vec.z + dz))
                         .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                        .setNormal(0, 0, 1)
+                        .setNormal(0, 0, 1).setLineWidth(1.0f)
                         ;
             }
             matrixStack.popPose();
@@ -1277,11 +1313,11 @@ public class ClientEventHandler {
             if (pre != null) {
                 consumerLine.addVertex(matrix, (float) (pre.x + dx), (float) (pre.y + dy), (float) (pre.z + dz))
                         .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                        .setNormal(0, 0, 1)
+                        .setNormal(0, 0, 1).setLineWidth(1.0f)
                         ;
                 consumerLine.addVertex(matrix, (float) (vec.x + dx), (float) (vec.y + dy), (float) (vec.z + dz))
                         .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                        .setNormal(0, 0, 1)
+                        .setNormal(0, 0, 1).setLineWidth(1.0f)
                         ;
                 IRayTraceRotate d = Util.instance.getAngles3D(vec.x, vec.y, vec.z, pre.x, pre.y, pre.z);
                 // to next arrow
@@ -1292,11 +1328,11 @@ public class ClientEventHandler {
                             0.5d);
                     consumerLine.addVertex(matrix, (float) (vec.x + dx), (float) (vec.y + dy), (float) (vec.z + dz))
                             .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                            .setNormal(0, 0, 1)
+                            .setNormal(0, 0, 1).setLineWidth(1.0f)
                             ;
                     consumerLine.addVertex(matrix, (float) (p.getX() + dx), (float) (p.getY() + dy), (float) (p.getZ() + dz))
                             .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                            .setNormal(0, 0, 1)
+                            .setNormal(0, 0, 1).setLineWidth(1.0f)
                             ;
                 }
                 // back arrow
@@ -1309,11 +1345,11 @@ public class ClientEventHandler {
                                 0.35d);
                         consumerLine.addVertex(matrix, (float) (pre.x + dx), (float) (pre.y + dy), (float) (pre.z + dz))
                                 .setColor(0.75f, 0.0f, 0.0f, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                                .setNormal(0, 0, 1)
+                                .setNormal(0, 0, 1).setLineWidth(1.0f)
                                 ;
                         consumerLine.addVertex(matrix, (float) (p.getX() + dx), (float) (p.getY() + dy), (float) (p.getZ() + dz))
                                 .setColor(0.75f, 0.0f, 0.0f, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                                .setNormal(0, 0, 1)
+                                .setNormal(0, 0, 1).setLineWidth(1.0f)
                                 ;
                     }
                 }
@@ -1325,11 +1361,11 @@ public class ClientEventHandler {
                 vec = new Vec3(pos[0] + 0.5d, pos[1] + 0.5d + yo, pos[2] + 0.5d);
                 consumerLine.addVertex(matrix, (float) (pre.x + dx), (float) (pre.y + dy), (float) (pre.z + dz))
                         .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                        .setNormal(0, 0, 1)
+                        .setNormal(0, 0, 1).setLineWidth(1.0f)
                         ;
                 consumerLine.addVertex(matrix, (float) (vec.x + dx), (float) (vec.y + dy - yo), (float) (vec.z + dz))
                         .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                        .setNormal(0, 0, 1)
+                        .setNormal(0, 0, 1).setLineWidth(1.0f)
                         ;
                 IRayTraceRotate d = Util.instance.getAngles3D(vec.x, vec.y - yo, vec.z, pre.x, pre.y, pre.z);
                 // end arrow
@@ -1340,11 +1376,11 @@ public class ClientEventHandler {
                             0.5d);
                     consumerLine.addVertex(matrix, (float) (vec.x + dx), (float) (vec.y + dy - yo), (float) (vec.z + dz))
                             .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                            .setNormal(0, 0, 1)
+                            .setNormal(0, 0, 1).setLineWidth(1.0f)
                             ;
                     consumerLine.addVertex(matrix, (float) (p.getX() + dx), (float) (p.getY() + dy), (float) (p.getZ() + dz))
                             .setColor(r, g, b, 1.0f).setUv(0, 0).setUv2(LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
-                            .setNormal(0, 0, 1)
+                            .setNormal(0, 0, 1).setLineWidth(1.0f)
                             ;
                 }
             }
@@ -1440,13 +1476,13 @@ public class ClientEventHandler {
             float playerZ = (float) mc.player.getZ() + (float) (mc.player.getDeltaMovement().z * partialTicks) - (float) camera.position().z - (float) mc.player.getDeltaMovement().z;
             vertices.addVertex(matrix4f, playerX, playerY, playerZ)
                     .setColor(red, green, blue, 1.0f)
-                    .setNormal(0.0F, 1.0F, 0.0F)
+                    .setNormal(0.0F, 1.0F, 0.0F).setLineWidth(1.0f)
                     ;
             vertices.addVertex(matrix4f, (float) nearestPoint.x + 0.5f - (float) camera.position().x,
                             (float) (nt[0] + (nt[1] - nt[0]) / 2.0d - camera.position().y),
                             (float) nearestPoint.y + 0.5f - (float) camera.position().z)
                     .setColor(red, green, blue, 1.0f)
-                    .setNormal(0.0F, 1.0F, 0.0F)
+                    .setNormal(0.0F, 1.0F, 0.0F).setLineWidth(1.0f)
                     ;
         } // nearest vertex
     }
@@ -1555,19 +1591,19 @@ public class ClientEventHandler {
                 for (float[] cl : lines) {
                     vertices.addVertex(matrix4f, cl[0] + x, y, cl[1] + z)
                             .setColor(red, green, blue, 0.5f)
-                            .setNormal(1.0F, 1.0F, 1.0F)
+                            .setNormal(1.0F, 1.0F, 1.0F).setLineWidth(1.0f)
                             ;
                     vertices.addVertex(matrix4f, cl[2] + x, y, cl[3] + z)
                             .setColor(red, green, blue, 0.5f)
-                            .setNormal(1.0F, 1.0F, 1.0F)
+                            .setNormal(1.0F, 1.0F, 1.0F).setLineWidth(1.0f)
                             ;
                     vertices.addVertex(matrix4f, cl[0] + x, y, cl[1] + z)
                             .setColor(red, green, blue, 0.5f)
-                            .setNormal(1.0F, 0.0F, 0.0F)
+                            .setNormal(1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                             ;
                     vertices.addVertex(matrix4f, cl[2] + x, y, cl[3] + z)
                             .setColor(red, green, blue, 0.5f)
-                            .setNormal(1.0F, 0.0F, 0.0F)
+                            .setNormal(1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                             ;
                 }
             }
@@ -1576,19 +1612,19 @@ public class ClientEventHandler {
                 Point p0 = reg.points.get(i);
                 vertices.addVertex(matrix4f, p0.x + x, minY, p0.y + z)
                         .setColor(red, green, blue, 0.5f)
-                        .setNormal(0.0F, 1.0F, 0.0F)
+                        .setNormal(0.0F, 1.0F, 0.0F).setLineWidth(1.0f)
                         ;
                 vertices.addVertex(matrix4f, p0.x + x, maxY, p0.y + z)
                         .setColor(red, green, blue, 0.5f)
-                        .setNormal(0.0F, 1.0F, 0.0F)
+                        .setNormal(0.0F, 1.0F, 0.0F).setLineWidth(1.0f)
                         ;
                 vertices.addVertex(matrix4f, p0.x + x, minY, p0.y + z)
                         .setColor(red, green, blue, 0.5f)
-                        .setNormal(0.0F, -1.0F, 0.0F)
+                        .setNormal(0.0F, -1.0F, 0.0F).setLineWidth(1.0f)
                         ;
                 vertices.addVertex(matrix4f, p0.x + x, maxY, p0.y + z)
                         .setColor(red, green, blue, 0.5f)
-                        .setNormal(0.0F, -1.0F, 0.0F)
+                        .setNormal(0.0F, -1.0F, 0.0F).setLineWidth(1.0f)
                         ;
             }
             matrixStack.popPose();
@@ -1611,23 +1647,23 @@ public class ClientEventHandler {
         matrixStack.pushPose();
         VertexConsumer vertices = bufferSource.getBuffer(RenderTypes.lines());
 
-        vertices.addVertex(matrix4f, p0.x + x, minY, p0.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
-        vertices.addVertex(matrix4f, p0.x + x, maxY, p0.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
-        vertices.addVertex(matrix4f, p1.x + x, maxY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
-        vertices.addVertex(matrix4f, p1.x + x, minY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
-        vertices.addVertex(matrix4f, p1.x + x, minY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
-        vertices.addVertex(matrix4f, p1.x + x, maxY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
-        vertices.addVertex(matrix4f, p0.x + x, maxY, p0.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
-        vertices.addVertex(matrix4f, p0.x + x, minY, p0.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
+        vertices.addVertex(matrix4f, p0.x + x, minY, p0.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
+        vertices.addVertex(matrix4f, p0.x + x, maxY, p0.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
+        vertices.addVertex(matrix4f, p1.x + x, maxY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
+        vertices.addVertex(matrix4f, p1.x + x, minY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
+        vertices.addVertex(matrix4f, p1.x + x, minY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
+        vertices.addVertex(matrix4f, p1.x + x, maxY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
+        vertices.addVertex(matrix4f, p0.x + x, maxY, p0.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
+        vertices.addVertex(matrix4f, p0.x + x, minY, p0.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
 
-        vertices.addVertex(matrix4f, p1.x + x, minY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
-        vertices.addVertex(matrix4f, p1.x + x, maxY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
-        vertices.addVertex(matrix4f, p2.x + x, maxY, p2.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
-        vertices.addVertex(matrix4f, p2.x + x, minY, p2.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
-        vertices.addVertex(matrix4f, p2.x + x, minY, p2.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
-        vertices.addVertex(matrix4f, p2.x + x, maxY, p2.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
-        vertices.addVertex(matrix4f, p1.x + x, maxY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
-        vertices.addVertex(matrix4f, p1.x + x, minY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha);
+        vertices.addVertex(matrix4f, p1.x + x, minY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
+        vertices.addVertex(matrix4f, p1.x + x, maxY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
+        vertices.addVertex(matrix4f, p2.x + x, maxY, p2.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
+        vertices.addVertex(matrix4f, p2.x + x, minY, p2.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
+        vertices.addVertex(matrix4f, p2.x + x, minY, p2.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
+        vertices.addVertex(matrix4f, p2.x + x, maxY, p2.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
+        vertices.addVertex(matrix4f, p1.x + x, maxY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
+        vertices.addVertex(matrix4f, p1.x + x, minY, p1.y + z).setColor(0.75f, 0.75f, 0.75f, alpha).setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f);
 
         // Lines
         vertices = bufferSource.getBuffer(RenderTypes.lines());
@@ -1635,79 +1671,79 @@ public class ClientEventHandler {
 
         vertices.addVertex(matrix4f, p0.x + x, minY, p0.y + z)
                 .setColor(0.75f, 0.75f, 0.75f, alpha)
-                .setNormal(1.0F, 0.0F, 1.0F)
+                .setNormal(1.0F, 0.0F, 1.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, p1.x + x, minY, p1.y + z)
                 .setColor(0.75f, 0.75f, 0.75f, alpha)
-                .setNormal(1.0F, 0.0F, 1.0F)
+                .setNormal(1.0F, 0.0F, 1.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, p1.x + x, minY, p1.y + z)
                 .setColor(0.75f, 0.75f, 0.75f, alpha)
-                .setNormal(1.0F, 0.0F, 0.0F)
+                .setNormal(1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, p2.x + x, minY, p2.y + z)
                 .setColor(0.75f, 0.75f, 0.75f, alpha)
-                .setNormal(1.0F, 0.0F, 0.0F)
+                .setNormal(1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                 ;
         if (maxY - minY > 1) {
             for (float i = 1.0f; i < maxY - minY; i++) {
                 vertices.addVertex(matrix4f, p0.x + x, minY + i, p0.y + z)
                         .setColor(0.75f, 0.75f, 0.75f, alpha)
-                        .setNormal(0.0F, 0.0F, 1.0F)
+                        .setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f)
                         ;
                 vertices.addVertex(matrix4f, p1.x + x, minY + i, p1.y + z)
                         .setColor(0.75f, 0.75f, 0.75f, alpha)
-                        .setNormal(0.0F, 0.0F, 1.0F)
+                        .setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f)
                         ;
                 vertices.addVertex(matrix4f, p1.x + x, minY + i, p1.y + z)
                         .setColor(0.75f, 0.75f, 0.75f, alpha)
-                        .setNormal(0.0F, 0.0F, 1.0F)
+                        .setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f)
                         ;
                 vertices.addVertex(matrix4f, p2.x + x, minY + i, p2.y + z)
                         .setColor(0.75f, 0.75f, 0.75f, alpha)
-                        .setNormal(0.0F, 0.0F, 1.0F)
+                        .setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f)
                         ;
             }
         }
         vertices.addVertex(matrix4f, p0.x + x, maxY, p0.y + z)
                 .setColor(0.75f, 0.75f, 0.75f, alpha)
-                .setNormal(1.0F, 0.0F, 0.0F)
+                .setNormal(1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, p1.x + x, maxY, p1.y + z)
                 .setColor(0.75f, 0.75f, 0.75f, alpha)
-                .setNormal(1.0F, 0.0F, 0.0F)
+                .setNormal(1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, p1.x + x, maxY, p1.y + z)
                 .setColor(0.75f, 0.75f, 0.75f, alpha)
-                .setNormal(1.0F, 0.0F, 0.0F)
+                .setNormal(1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, p2.x + x, maxY, p2.y + z)
                 .setColor(0.75f, 0.75f, 0.75f, alpha)
-                .setNormal(1.0F, 0.0F, 0.0F)
+                .setNormal(1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, p0.x + x, minY, p0.y + z)
                 .setColor(0.75f, 0.75f, 0.75f, alpha)
-                .setNormal(1.0F, 0.0F, 0.0F)
+                .setNormal(1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, p0.x + x, maxY, p0.y + z)
                 .setColor(0.75f, 0.75f, 0.75f, alpha)
-                .setNormal(1.0F, 0.0F, 0.0F)
+                .setNormal(1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, p1.x + x, minY, p1.y + z)
                 .setColor(0.75f, 0.75f, 0.75f, alpha)
-                .setNormal(1.0F, 0.0F, 0.0F)
+                .setNormal(1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, p1.x + x, maxY, p1.y + z)
                 .setColor(0.75f, 0.75f, 0.75f, alpha)
-                .setNormal(1.0F, 0.0F, 0.0F)
+                .setNormal(1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, p2.x + x, minY, p2.y + z)
                 .setColor(0.75f, 0.75f, 0.75f, alpha)
-                .setNormal(1.0F, 0.0F, 0.0F)
+                .setNormal(1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, p2.x + x, maxY, p2.y + z)
                 .setColor(0.75f, 0.75f, 0.75f, alpha)
-                .setNormal(1.0F, 0.0F, 0.0F)
+                .setNormal(1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                 ;
         matrixStack.popPose();
     }
@@ -1725,65 +1761,65 @@ public class ClientEventHandler {
 
         vertices.addVertex(matrix4f, x - sizeS, y - sizeS, z - sizeS)
                 .setColor(red, green, blue, 1.0f)
-                .setNormal(1.0F, 0.0F, 1.0F)
+                .setNormal(1.0F, 0.0F, 1.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, x + sizeS, y + sizeS, z + sizeS)
                 .setColor(red, green, blue, 1.0f)
-                .setNormal(-1.0F, 0.0F, -1.0F)
+                .setNormal(-1.0F, 0.0F, -1.0F).setLineWidth(1.0f)
                 ;
 
         vertices.addVertex(matrix4f, x - sizeS, y - sizeS, z + sizeS)
                 .setColor(red, green, blue, 1.0f)
-                .setNormal(1.0F, 1.0F, 0.0F)
+                .setNormal(1.0F, 1.0F, 0.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, x + sizeS, y + sizeS, z - sizeS)
                 .setColor(red, green, blue, 1.0f)
-                .setNormal(-1.0F, -1.0F, 0.0F)
+                .setNormal(-1.0F, -1.0F, 0.0F).setLineWidth(1.0f)
                 ;
 
         vertices.addVertex(matrix4f, x + sizeS, y - sizeS, z + sizeS)
                 .setColor(red, green, blue, 1.0f)
-                .setNormal(1.0F, 1.0F, 1.0F)
+                .setNormal(1.0F, 1.0F, 1.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, x - sizeS, y + sizeS, z - sizeS)
                 .setColor(red, green, blue, 1.0f)
-                .setNormal(-1.0F, -1.0F, -1.0F)
+                .setNormal(-1.0F, -1.0F, -1.0F).setLineWidth(1.0f)
                 ;
 
         vertices.addVertex(matrix4f, x + sizeS, y - sizeS, z - sizeS)
                 .setColor(red, green, blue, 1.0f)
-                .setNormal(1.0F, 1.0F, 1.0F)
+                .setNormal(1.0F, 1.0F, 1.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, x - sizeS, y + sizeS, z + sizeS)
                 .setColor(red, green, blue, 1.0f)
-                .setNormal(-1.0F, -1.0F, -1.0F)
+                .setNormal(-1.0F, -1.0F, -1.0F).setLineWidth(1.0f)
                 ;
 
         vertices.addVertex(matrix4f, x - sizeS, y, z)
                 .setColor(red, green, blue, 1.0f)
-                .setNormal(1.0F, 0.0F, 0.0F)
+                .setNormal(1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, x + sizeS, y, z)
                 .setColor(red, green, blue, 1.0f)
-                .setNormal(-1.0F, 0.0F, 0.0F)
+                .setNormal(-1.0F, 0.0F, 0.0F).setLineWidth(1.0f)
                 ;
 
         vertices.addVertex(matrix4f, x, y - sizeS, z)
                 .setColor(red, green, blue, 1.0f)
-                .setNormal(0.0F, 1.0F, 0.0F)
+                .setNormal(0.0F, 1.0F, 0.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, x, y + sizeS, z)
                 .setColor(red, green, blue, 1.0f)
-                .setNormal(0.0F, -1.0F, 0.0F)
+                .setNormal(0.0F, -1.0F, 0.0F).setLineWidth(1.0f)
                 ;
 
         vertices.addVertex(matrix4f, x, y, z - sizeS)
                 .setColor(red, green, blue, 1.0f)
-                .setNormal(0.0F, 0.0F, 1.0F)
+                .setNormal(0.0F, 0.0F, 1.0F).setLineWidth(1.0f)
                 ;
         vertices.addVertex(matrix4f, x, y, z + sizeS)
                 .setColor(red, green, blue, 1.0f)
-                .setNormal(0.0F, 0.0F, -1.0F)
+                .setNormal(0.0F, 0.0F, -1.0F).setLineWidth(1.0f)
                 ;
 
         matrixStack.popPose();

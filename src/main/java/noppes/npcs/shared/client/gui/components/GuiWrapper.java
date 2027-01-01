@@ -149,16 +149,17 @@ public class GuiWrapper {
       }
       // first text_fields and scrolls
       for (IComponentGui component : new ArrayList<>(components)) {
-         if (component.getElementType() != GuiComponentType.TEXT_FIELD &&
-                 component.getElementType() != GuiComponentType.TEXT_AREA &&
-                 component.getElementType() != GuiComponentType.SCROLL &&
+         GuiComponentType type = component.getElementType();
+         if ((type == GuiComponentType.TEXT_FIELD || type == GuiComponentType.TEXT_AREA || type == GuiComponentType.SCROLL) &&
                  component instanceof GuiEventListener element && element.charTyped(new net.minecraft.client.input.CharacterEvent((int) typedChar))) {
             return true;
          }
       }
       // then all the others
       for (IComponentGui component : new ArrayList<>(components)) {
-         if (component instanceof GuiEventListener element && element.charTyped(new net.minecraft.client.input.CharacterEvent((int) typedChar))) {
+         GuiComponentType type = component.getElementType();
+         if (type != GuiComponentType.TEXT_FIELD && type != GuiComponentType.TEXT_AREA && type != GuiComponentType.SCROLL &&
+                 component instanceof GuiEventListener element && element.charTyped(new net.minecraft.client.input.CharacterEvent((int) typedChar))) {
             return true;
          }
       }
