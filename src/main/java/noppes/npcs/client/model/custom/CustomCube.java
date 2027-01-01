@@ -182,7 +182,14 @@ public class CustomCube {
                 }
                 if (classVertex != null && cp != null) {
                     constructorVertex = classVertex.getConstructor(float.class, float.class, float.class, float.class, float.class);
-                    constructorPolygon = cp.getConstructors()[0];
+                    // 26.1 Polygon 是 record 有标准两参构造与九参构造 不能按 getConstructors()[0] 取
+                    for (Constructor<?> ctor : cp.getConstructors()) {
+                        Class<?>[] types = ctor.getParameterTypes();
+                        if (types.length == 9 && types[0].isArray() && types[1] == float.class && types[8] == Direction.class) {
+                            constructorPolygon = ctor;
+                            break;
+                        }
+                    }
                 }
             }
             catch (Exception ignored) {}
