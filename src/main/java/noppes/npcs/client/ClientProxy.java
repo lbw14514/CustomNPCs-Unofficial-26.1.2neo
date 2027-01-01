@@ -610,23 +610,7 @@ public class ClientProxy extends CommonProxy {
 
    public boolean hasConnection() { return Minecraft.getInstance().getConnection() != null; }
 
-
-@SubscribeEvent
-public static void onRegisterFluidModels(net.neoforged.neoforge.client.event.RegisterFluidModelsEvent event) {
-    for (ICustomElement element : noppes.npcs.CustomBlocks.customfluid.values()) {
-        if (!(element instanceof noppes.npcs.fluids.CustomFluid fluid) || fluid.getBlock() == null) { continue; }
-        String name = fluid.getCustomName();
-        Identifier still = Identifier.fromNamespaceAndPath(CustomNpcs.MODID, "block/" + name + "_still");
-        Identifier flowing = Identifier.fromNamespaceAndPath(CustomNpcs.MODID, "block/" + name + "_flow");
-        // 26.1 自定义流体必须注册 FluidModel 否则缺失模型且不渲染
-        net.minecraft.client.renderer.block.FluidModel.Unbaked model = new net.minecraft.client.renderer.block.FluidModel.Unbaked(
-            new net.minecraft.client.resources.model.sprite.Material(still),
-            new net.minecraft.client.resources.model.sprite.Material(flowing),
-            new net.minecraft.client.resources.model.sprite.Material(fluid.getFluidType().getOverlayTexture()),
-            net.neoforged.neoforge.client.fluid.FluidTintSources.constant(fluid.getFluidType().getTintColor()));
-        event.register(model, fluid.getSource(), fluid.getFlowing());
-    }
-}
+// 流体模型统一在 FluidClientCompat.onRegisterFluidModels 注册 避免重复注册同一批流体
 
 @SubscribeEvent
 public static void onRegisterMenuScreens(RegisterMenuScreensEvent event) {
