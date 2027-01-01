@@ -57,7 +57,9 @@ public class SPacketFollowerHire extends PacketServerBasic {
                         CustomNpcs.debugData.end("Packets");
                         return;
                      }
-                     game.addMoney(role.rentalMoney * -1);
+                     // 捐赠点与金币是两个独立余额 扣款必须跟校验走同一分支
+                     if (role.rentalIsDonat) { game.addDonat(-role.rentalMoney); }
+                     else { game.addMoney(-role.rentalMoney); }
                   } // money / donate
                   else {
                      ItemStack currency = role.rentalItems.getItem(pos);

@@ -136,7 +136,7 @@ public class YDEData {
                     isChanged = true;
                     break;
                 } // has dialog node
-                if (getQuest(dialog.category.title, dialog.quest) == null) {
+                if (dialog.quest > -1 && getQuest(dialog.category.title, dialog.quest) == null) {
                     isChanged = true;
                     break;
                 } // has quest node
@@ -358,7 +358,6 @@ public class YDEData {
         for (YDELink link : new ArrayList<>(links)) {
             if (link.next == nodeId && nodes.containsKey(link.back)) {
                 list.add(nodes.get(link.back));
-                break;
             }
         }
         return list;
@@ -369,7 +368,6 @@ public class YDEData {
         for (YDELink link : new ArrayList<>(links)) {
             if (link.back == nodeId && nodes.containsKey(link.next)) {
                 list.add(nodes.get(link.next));
-                break;
             }
         }
         return list;

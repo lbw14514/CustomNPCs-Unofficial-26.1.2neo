@@ -70,7 +70,8 @@ public class SPacketDealDropSetSave extends PacketServerBasic {
                 boolean nasInMarcet = false;
                 for (MarcetSection section : new ArrayList<>(marcet.sections.values())) {
                     for (Deal deal : new ArrayList<>(section.deals)) {
-                        if (deal.getId() == data.getIntOr("DealID", 0)) {
+                        // DropSet.save 不写 DealID 这里必须用请求构造参数里的 dealId
+                        if (deal.getId() == dealId) {
                             nasInMarcet = true;
                             deal.load(dealIn.saveData());
                         }

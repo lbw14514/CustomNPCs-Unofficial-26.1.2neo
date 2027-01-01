@@ -5,6 +5,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
 import noppes.npcs.CustomNpcs;
+import noppes.npcs.CustomNpcsPermissions;
 import noppes.npcs.api.entity.data.role.IJobSpawner;
 import noppes.npcs.packets.Packets;
 import noppes.npcs.packets.client.PacketGuiData;
@@ -13,6 +14,7 @@ import noppes.npcs.roles.data.JobSpawnerCloneData;
 import noppes.npcs.roles.data.JobSpawnerNbtData;
 import noppes.npcs.shared.common.PacketServerBasic;
 
+import java.util.Collections;
 import java.util.List;
 
 public class SPacketNpcJobSpawnerAdd extends PacketServerBasic {
@@ -34,7 +36,7 @@ public class SPacketNpcJobSpawnerAdd extends PacketServerBasic {
     public boolean requiresNpc() { return false; }
 
     @Override
-    public List<PermissionNode<Boolean>> getPermission() { return null; }
+    public List<PermissionNode<Boolean>> getPermission() { return Collections.singletonList(CustomNpcsPermissions.NPC_ADVANCED); }
 
     @Override
     public boolean toolAllowed(ItemStack item) { return true; }
@@ -56,9 +58,9 @@ public class SPacketNpcJobSpawnerAdd extends PacketServerBasic {
     @Override
     protected void handle() {
         CustomNpcs.debugData.start("Packets");
-        if (npc.job instanceof JobSpawner job) {
+        if (npc != null && npc.job instanceof JobSpawner job && spawnerData != null) {
             IJobSpawner.IJobSpawnerData sd;
-            if (spawnerData.isEmpty() && !name.isEmpty() && tab > 0 && tab < 10) {
+            if (spawnerData.isEmpty() && name != null && !name.isEmpty() && tab > 0 && tab < 10) {
                 sd = job.get(isDead).add(true);
                 if (sd instanceof JobSpawnerCloneData jobData) {
                     jobData.setName(name);

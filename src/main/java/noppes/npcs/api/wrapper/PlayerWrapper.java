@@ -132,7 +132,7 @@ public class PlayerWrapper<T extends Player> extends EntityLivingBaseWrapper<T> 
    @Override
    public void finishQuest(int id) {
       Quest quest = QuestController.instance.quests.get(id);
-      if (quest != null && entity instanceof ServerPlayer player && data.questData.finish(quest, player)) {
+      if (quest != null && entity instanceof ServerPlayer player && getData().questData.finish(quest, player)) {
          Packets.send(player, new PacketAchievement(Component.translatable("quest.completed"), Component.translatable(quest.title), 2, new CompoundTag()));
          Packets.send(player, new PacketChat(Component.translatable("quest.completed").append(": ").append(Component.translatable(quest.title))));
       }
@@ -532,7 +532,7 @@ public class PlayerWrapper<T extends Player> extends EntityLivingBaseWrapper<T> 
    @Override
    public void showOverlay(IOverlay overlay) {
       if (overlay != null) {
-         data.overlay.add(overlay.getId());
+         getData().overlay.add(overlay.getId());
          if (entity instanceof ServerPlayer player) {
             Packets.send(player, new PacketOverlayShow(overlay.save().getMCNBT()));
          }
@@ -546,13 +546,13 @@ public class PlayerWrapper<T extends Player> extends EntityLivingBaseWrapper<T> 
 
    @Override
    public void hideOverlay(int id) {
-      data.overlay.remove(id);
+      getData().overlay.remove(id);
       if (entity instanceof ServerPlayer player) { Packets.send(player, new PacketOverlayHide(id)); }
    }
 
    @Override
    public void hideAllOverlays() {
-      data.overlay.clearOverlays();
+      getData().overlay.clearOverlays();
       if (entity instanceof ServerPlayer player) { Packets.send(player, new PacketHideAllOverlays()); }
    }
 
@@ -578,12 +578,22 @@ public class PlayerWrapper<T extends Player> extends EntityLivingBaseWrapper<T> 
       if (type < 0 || type > 5) {
          throw new CustomNPCsException("Type should be between 0 and 5 value. You have: " + type);
       }
-      //Server.sendData((EntityPlayerMP) entity, EnumPacketClient.PLAY_CAMERA_SHAKING, time, amplitude, type, isFading);
+      if (entity instanceof ServerPlayer serverPlayer) {
+         Packets.send(serverPlayer, new noppes.npcs.packets.client.PacketCameraShaking(time, amplitude, type, isFading));
+      }
+      else if (entity.level().isClientSide()) {
+         noppes.npcs.packets.client.PacketCameraShaking.playLocal(time, amplitude, type, isFading);
+      }
    }
 
    @Override
    public void cameraShakingStop() {
-      //Server.sendData((EntityPlayerMP) entity, EnumPacketClient.STOP_CAMERA_SHAKING);
+      if (entity instanceof ServerPlayer serverPlayer) {
+         Packets.send(serverPlayer, noppes.npcs.packets.client.PacketCameraShaking.stopPacket());
+      }
+      else if (entity.level().isClientSide()) {
+         noppes.npcs.packets.client.PacketCameraShaking.stopLocal();
+      }
    }
 
    @Override
@@ -646,7 +656,7 @@ public class PlayerWrapper<T extends Player> extends EntityLivingBaseWrapper<T> 
 
    @Override
    public IScreenSize getWindowSize() {
-      return data.overlay.getWindowSize();
+      return getData().overlay.getWindowSize();
    }
 
    @Override
@@ -740,13 +750,13 @@ public class PlayerWrapper<T extends Player> extends EntityLivingBaseWrapper<T> 
 
    @Override
    public IBlock getLookingBlock() {
-      IRayTrace rt = rayTraceBlock(data.game.blockReachDistance, false, false);
+      IRayTrace rt = rayTraceBlock(getData().game.blockReachDistance, false, false);
       if (rt.getBlock() == null) { return null; }
       return rt.getBlock();
    }
 
    @Override
-   public double getBlockReachDistance() { return data.game.blockReachDistance; }
+   public double getBlockReachDistance() { return getData().game.blockReachDistance; }
 
    @Override
    public void showMarket(int marcetId) {
@@ -780,12 +790,12 @@ public class PlayerWrapper<T extends Player> extends EntityLivingBaseWrapper<T> 
          Bank bank = BankController.getInstance().getBank(bankId);
          if (bank != null) {
             Packets.send(player, new PacketBankClearPos());
-            data.bankData.get(bankId).openToPlayer(player, 0, 0, 0, 1);
+            getData().bankData.get(bankId).openToPlayer(player, 0, 0, 0, 1);
          }
       }
    }
 
    @Override
-   public IPlayerMiniMap getMiniMapData() { return data.minimap; }
+   public IPlayerMiniMap getMiniMapData() { return getData().minimap; }
 
 }

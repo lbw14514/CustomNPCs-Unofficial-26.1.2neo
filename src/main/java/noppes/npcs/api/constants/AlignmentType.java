@@ -9,8 +9,8 @@ public enum AlignmentType {
     TOP_CENTER(2, 1, 0),
     TOP_RIGHT(3 , 2, 0),
     CENTER_LEFT(4, 0, 1),
-    CENTER(5, 0, 1),
-    CENTER_RIGHT(6, 0, 1),
+    CENTER(5, 1, 1),
+    CENTER_RIGHT(6, 2, 1),
     BOTTOM_LEFT(7, 0, 2),
     BOTTOM_CENTER(8, 1, 2),
     BOTTOM_RIGHT(9, 2, 2);

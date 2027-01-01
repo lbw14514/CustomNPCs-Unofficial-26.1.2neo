@@ -91,7 +91,7 @@ public class JobBuilder extends JobInterface implements IJobBuilder {
       if (possibleBuildPos != null && npc != null) {
          BlockEntity tile = npc.level().getBlockEntity(possibleBuildPos);
          if (tile instanceof TileBuilder) { build = (TileBuilder)tile; }
-         else { placingList.clear(); }
+         else if (placingList != null) { placingList.clear(); }
          possibleBuildPos = null;
       }
       return build != null;

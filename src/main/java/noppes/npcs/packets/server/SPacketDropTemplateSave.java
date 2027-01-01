@@ -46,9 +46,11 @@ public class SPacketDropTemplateSave extends PacketServerBasic {
     @Override
     protected void handle() {
         CustomNpcs.debugData.start("Packets");
-        if (compound.contains("Name") && compound.contains("Groups")) {
+        // 客户端直接发模板 Groups 内容 旧协议外层包了 Groups
+        CompoundTag groups = compound != null && compound.contains("Groups") ? compound.getCompoundOrEmpty("Groups") : compound;
+        if (name != null && !name.isEmpty() && groups != null) {
             DropController dData = DropController.getInstance();
-            dData.templates.put(name, new DropsTemplate(compound));
+            dData.templates.put(name, new DropsTemplate(groups));
             dData.save();
             dData.sendTo(player);
         }

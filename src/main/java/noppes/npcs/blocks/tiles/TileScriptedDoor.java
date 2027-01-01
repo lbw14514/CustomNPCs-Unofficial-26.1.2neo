@@ -41,6 +41,8 @@ public class TileScriptedDoor extends TileDoor implements IScriptBlockHandler {
    public float blockHardness = 5.0F;
    public float blockResistance = 10.0F;
    public long lastInited = -1L;
+   public String openSound = "";
+   public String closeSound = "";
 
    public TileScriptedDoor(BlockPos pos, BlockState state) { super(CustomBlocks.tile_scripteddoor, pos, state); }
 
@@ -63,6 +65,8 @@ public class TileScriptedDoor extends TileDoor implements IScriptBlockHandler {
       scriptLanguage = compound.getStringOr("ScriptLanguage", "");
       enabled = compound.getBooleanOr("ScriptEnabled", false);
       prevPower = compound.getIntOr("BlockPrevPower", 0);
+      closeSound = compound.getStringOr("CloseSound", "");
+      openSound = compound.getStringOr("OpenSound", "");
       if (compound.contains("BlockHardness")) {
          blockHardness = compound.getFloatOr("BlockHardness", 0.0f);
          blockResistance = compound.getFloatOr("BlockResistance", 0.0f);
@@ -84,6 +88,8 @@ public class TileScriptedDoor extends TileDoor implements IScriptBlockHandler {
       compound.putString("ScriptLanguage", scriptLanguage);
       compound.putBoolean("ScriptEnabled", enabled);
       compound.putInt("BlockPrevPower", prevPower);
+      compound.putString("CloseSound", closeSound);
+      compound.putString("OpenSound", openSound);
       compound.putFloat("BlockHardness", blockHardness);
       compound.putFloat("BlockResistance", blockResistance);
       return compound;
@@ -189,11 +195,12 @@ public class TileScriptedDoor extends TileDoor implements IScriptBlockHandler {
    public void init() { lastInited = -1; }
 
    // New from Unofficial (BetaZavr)
-   @SuppressWarnings("unused")
-   public String getSound(boolean isOpen) { return ""; }
+   public String getSound(boolean isOpen) { return isOpen ? openSound : closeSound; }
 
-   @SuppressWarnings("unused")
    public void setSound(boolean isOpen, String song) {
+      if (song == null) { song = ""; }
+      if (isOpen) { openSound = song; }
+      else { closeSound = song; }
    }
 
 }

@@ -282,7 +282,7 @@ public class SubGuiNpcQuestExtra extends GuiNPCInterface implements ITextfieldLi
             if (gui.id == 0) {
                 quest.icon = gui.resource;
                 if (quest.icon == null) {
-                    quest.icon = Identifier.fromNamespaceAndPath(CustomNpcs.MODID, "textures/quest icon/q_0.png");
+                    quest.icon = Identifier.fromNamespaceAndPath(CustomNpcs.MODID, "textures/quest/icon/q_0.png");
                 }
             } else {
                 quest.texture = gui.resource;
@@ -305,7 +305,7 @@ public class SubGuiNpcQuestExtra extends GuiNPCInterface implements ITextfieldLi
     @Override
     public void unFocused(GuiTextFieldNop textField) {
         if (textField.id == 0) {
-            if (textField.getValue().isEmpty()) { quest.icon = Identifier.fromNamespaceAndPath(CustomNpcs.MODID, "textures/quest icon/q_0.png"); }
+            if (textField.getValue().isEmpty()) { quest.icon = Identifier.fromNamespaceAndPath(CustomNpcs.MODID, "textures/quest/icon/q_0.png"); }
             else { quest.icon = Identifier.parse(textField.getValue()); }
             textField.setValue(quest.icon.toString());
         }

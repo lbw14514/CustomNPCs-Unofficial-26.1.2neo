@@ -273,7 +273,7 @@ public class RoleFollower extends RoleInterface implements IRoleFollower {
    @Override
    public boolean isFollowing() {
       return ownerUUID != null && !ownerUUID.isEmpty() && isFollowing &&
-              (getCurrentTime() - hiredTime) < (long) getDays() * (long) net.minecraft.SharedConstants.TICKS_PER_GAME_DAY;
+              (infiniteDays || (getCurrentTime() - hiredTime) < (long) getDays() * (long) net.minecraft.SharedConstants.TICKS_PER_GAME_DAY);
    }
 
    public void setOwner(@Nullable Player player) {

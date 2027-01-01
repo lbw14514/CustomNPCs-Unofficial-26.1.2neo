@@ -107,7 +107,6 @@ public class ScoreboardWrapper implements IScoreboard {
       ScoreHolder holder = ScoreHolder.forNameOnly(player);
       if (this.board.getPlayerScoreInfo(holder, objec) != null) {
          this.board.resetSinglePlayerScore(holder, objec);
-         this.board.removePlayerFromTeam(player);
       }
 
    }

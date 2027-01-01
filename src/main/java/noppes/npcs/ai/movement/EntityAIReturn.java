@@ -33,6 +33,8 @@ public class EntityAIReturn extends Goal {
               !npc.isKilled() &&
               npc.getNavigation().isDone() &&
               !npc.isInteracting()) {
+         // 指挥官死亡或移除后清掉残留引用 否则会一直阻塞返回起点
+         if (npc.aiOwnerNPC != null && (!npc.aiOwnerNPC.isAlive() || npc.aiOwnerNPC.isRemoved())) { npc.aiOwnerNPC = null; }
          // AI Attack
          if (npc.aiOwnerNPC != null && npc.getNavigation().isDone()) {
             totalTicks = 0;
@@ -47,7 +49,7 @@ public class EntityAIReturn extends Goal {
          }
          BlockPos pos = new BlockPos((int) npc.getStartXPos(), (int) npc.getStartYPos(), (int) npc.getStartZPos());
          // Shelter at Night
-         if (npc.ais.findShelter == 0 && (!npc.level().isBrightOutside() || npc.level().isRaining()) && !npc.level().dimensionType().hasSkyLight()
+         if (npc.ais.findShelter == 0 && (!npc.level().isBrightOutside() || npc.level().isRaining())
                  && (npc.level().canSeeSky(pos) || npc.level().getLightEmission(pos) <= 8)) { return false; }
          // Shelter at Day
          else if (npc.ais.findShelter == 1 && npc.level().isBrightOutside() && npc.level().canSeeSky(pos)) { return false; }

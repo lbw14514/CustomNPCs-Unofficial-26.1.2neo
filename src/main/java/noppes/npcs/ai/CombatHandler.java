@@ -70,6 +70,7 @@ public class CombatHandler {
       double maxValue = Double.MIN_VALUE;
       priorityTarget = null;
       double maxDist = npc.stats.aggroRange * 2.0d;
+      double maxDistSqr = maxDist * maxDist;
       for (LivingEntity entity : aggressors.keySet()) {
          if (!isValidTarget(entity)) {
             del.add(entity);
@@ -77,7 +78,10 @@ public class CombatHandler {
          }
          if (!Util.instance.canMoveEntityToEntity(npc, entity)) { continue; }
          double d = npc.distanceToSqr(entity);
-         if (d > maxDist) { del.add(entity); }
+         if (d > maxDistSqr) {
+            del.add(entity);
+            continue;
+         }
          if (maxValue == Double.MIN_VALUE || aggressors.get(entity) >= maxValue) {
             maxValue = aggressors.get(entity);
             priorityTarget = entity;

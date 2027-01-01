@@ -66,7 +66,7 @@ public class BlockPosWrapper implements IPos {
    public IPos up(double n) { return new BlockPosWrapper(level, x, y + n, z); }
 
    @Override
-   public IPos down() { return up(1.0d); }
+   public IPos down() { return down(1.0d); }
 
    @Override
    public IPos down(double n) { return new BlockPosWrapper(level, x, y - n, z); }

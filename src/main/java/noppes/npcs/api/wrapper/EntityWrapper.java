@@ -428,7 +428,7 @@ public class EntityWrapper<T extends Entity> implements IEntity<T> {
 
    public IPos getPos() { return new BlockPosWrapper(entity.level(), entity.getX(), entity.getY(), entity.getZ()); }
 
-   public void setPos(IPos pos) { this.entity.setPos((float)pos.getX() + 0.5F, pos.getY(), (float)pos.getZ() + 0.5F); }
+   public void setPos(IPos pos) { this.entity.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D); }
 
    public String[] getTags() { return this.entity.entityTags().toArray(new String[0]); }
 

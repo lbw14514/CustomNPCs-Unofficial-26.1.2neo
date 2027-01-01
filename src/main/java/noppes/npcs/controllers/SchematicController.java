@@ -230,7 +230,8 @@ public class SchematicController {
             schema = SpongeSchem.create(level, name, pos, height, width, length);
          } else if (type == 1) {
             file = new File(SchematicController.getDir(), name + ".blueprint");
-            schema = BlueprintUtil.createBlueprint(level, pos, width, length, height);
+            // createBlueprint 参数顺序是 X Y Z 这里 save 形参顺序是 height width length
+            schema = BlueprintUtil.createBlueprint(level, pos, width, height, length);
          }
          CommonUtil.NotifyOPs(Component.literal("Schematic " + name + " successfully created").withStyle(ChatFormatting.GRAY), false);
          try {

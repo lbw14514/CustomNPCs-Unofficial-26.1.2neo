@@ -12,12 +12,14 @@ import noppes.npcs.util.Util;
 
 public class Data implements IData {
 
-    private static final NBTWrapper NBT_EMPTY = new NBTWrapper(new CompoundTag());
     protected final Map<String, Object> map = new TreeMap<>();
-    protected NBTWrapper cacheNbt = NBT_EMPTY;
+    protected NBTWrapper cacheNbt = null;
 
     @Override
-    public void clear() { map.clear(); }
+    public void clear() {
+        map.clear();
+        cacheNbt = null;
+    }
 
     @Override
     public Object get(String key) {
@@ -34,9 +36,9 @@ public class Data implements IData {
     public INbt getNbt() {
         CustomNpcs.debugData.start(this);
         if (cacheNbt == null) {
-            cacheNbt = NBT_EMPTY;
-            Tag tag = Util.instance.writeObjectToNbt(map);
-            if (tag instanceof CompoundTag) { cacheNbt = new NBTWrapper((CompoundTag) tag); }
+            // 每个实例独立标签 静态空包装可写会跨实例污染
+            Tag tag = map.isEmpty() ? null : Util.instance.writeObjectToNbt(map);
+            cacheNbt = new NBTWrapper(tag instanceof CompoundTag ? (CompoundTag) tag : new CompoundTag());
         }
         CustomNpcs.debugData.end(this);
         return cacheNbt;
@@ -60,6 +62,7 @@ public class Data implements IData {
     @Override
     public void remove(String key) {
         map.remove(key);
+        cacheNbt = null;
     }
 
     @SuppressWarnings("unchecked")

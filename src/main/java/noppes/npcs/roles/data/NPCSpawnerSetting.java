@@ -60,15 +60,10 @@ public class NPCSpawnerSetting implements IJobSpawner.IJobSpawnerSettings {
 
     @Override
     public boolean up(int slot) {
-        if (dataEntitys.containsKey(slot) && slot > 0) {
-            Map<Integer, IJobSpawner.IJobSpawnerData> entitys = new TreeMap<>();
-            for (int i = 0; i < dataEntitys.size(); i++) {
-                if (i == slot + 1) { entitys.put(i + 1, dataEntitys.get(i)); }
-                else if (i == slot) { entitys.put(i - 1, dataEntitys.get(i)); }
-                else { entitys.put(i, dataEntitys.get(i)); }
-            }
-            dataEntitys.clear();
-            dataEntitys.putAll(entitys);
+        if (slot > 0 && dataEntitys.containsKey(slot) && dataEntitys.containsKey(slot - 1)) {
+            IJobSpawner.IJobSpawnerData above = dataEntitys.get(slot - 1);
+            dataEntitys.put(slot - 1, dataEntitys.get(slot));
+            dataEntitys.put(slot, above);
             return true;
         }
         return false;
@@ -76,15 +71,10 @@ public class NPCSpawnerSetting implements IJobSpawner.IJobSpawnerSettings {
 
     @Override
     public boolean down(int slot) {
-        if (dataEntitys.containsKey(slot) && slot < dataEntitys.size() - 1) {
-            Map<Integer, IJobSpawner.IJobSpawnerData> entitys = new TreeMap<>();
-            for (int i = 0; i < dataEntitys.size(); i++) {
-                if (i == slot) { entitys.put(i + 1, dataEntitys.get(i)); }
-                else if (i == slot - 1) { entitys.put(i - 1, dataEntitys.get(i)); }
-                else { entitys.put(i, dataEntitys.get(i)); }
-            }
-            dataEntitys.clear();
-            dataEntitys.putAll(entitys);
+        if (dataEntitys.containsKey(slot) && dataEntitys.containsKey(slot + 1)) {
+            IJobSpawner.IJobSpawnerData below = dataEntitys.get(slot + 1);
+            dataEntitys.put(slot + 1, dataEntitys.get(slot));
+            dataEntitys.put(slot, below);
             return true;
         }
         return false;

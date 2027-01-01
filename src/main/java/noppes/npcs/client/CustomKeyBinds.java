@@ -36,7 +36,8 @@ public class CustomKeyBinds {
       }
       event.register(ClientProxy.QuestLog);
       for (IKeySetting ks : KeyController.getInstance().getKeySettings()) {
-         event.register((KeyMapping) ((KeyConfig) ks).getMCKeyBinding());
+         KeyMapping keyMapping = (KeyMapping) ((KeyConfig) ks).getMCKeyBinding();
+         if (keyMapping != null) { event.register(keyMapping); }
       }
       CustomNpcs.debugData.end("Mod");
    }

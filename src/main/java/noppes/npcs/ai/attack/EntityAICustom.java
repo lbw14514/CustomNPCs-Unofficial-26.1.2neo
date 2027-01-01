@@ -62,6 +62,10 @@ public abstract class EntityAICustom extends Goal {
 
 	private boolean setTarget() {
 		target = npc.getTarget();
+		if (npc.aiOwnerNPC != null && (!npc.aiOwnerNPC.isAlive() || npc.aiOwnerNPC.isRemoved())) {
+			// 指挥官已死亡或移除 清掉残留引用
+			npc.aiOwnerNPC = null;
+		}
 		if (npc.aiOwnerNPC != null && npc.aiOwnerNPC.isAlive()) {
 			LivingEntity ownerTarget = npc.aiOwnerNPC.getTarget();
 			if (ownerTarget != null && ownerTarget.equals(target)) {

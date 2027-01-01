@@ -10,6 +10,7 @@ public class AvailabilityMoneyData {
 
     public AvailabilityMoneyData(CompoundTag nbt) {
         value = nbt.getIntOr("Value", 0);
+        // EqualsType 是比较类型 货币种类由外层 Type 字段保存
         int t = nbt.getIntOr("EqualsType", 0);
         if (t < 0) { t *= -1; }
         type = EnumAvailabilityScoreboard.values()[t % EnumAvailabilityScoreboard.values().length];

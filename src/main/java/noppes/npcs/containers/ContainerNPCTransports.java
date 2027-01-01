@@ -41,7 +41,20 @@ public class ContainerNPCTransports extends AbstractContainerMenu {
             if (invIn.player.level().isClientSide()) { loc = loc.copy(); }
             location = loc;
         }
-        resetStacks();
+        else {
+            // 没有交通地点时界面仍会访问 location 与 category，用 id=-1 的空地点占位，槽位坐标会移到屏幕外
+            loc = new TransportLocation();
+            TransportCategory cat = tData.getCategory(pos.getY());
+            if (cat == null) {
+                for (TransportCategory tCat : tData.getCategories()) {
+                    cat = tCat;
+                    break;
+                }
+            }
+            loc.category = cat;
+            location = loc;
+        }
+        if (location != null) { resetStacks(); }
     }
 
     @Override

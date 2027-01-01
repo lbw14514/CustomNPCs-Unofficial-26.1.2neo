@@ -3,6 +3,7 @@ package noppes.npcs.controllers.data;
 import java.util.*;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.world.item.ItemStack;
 import noppes.npcs.entity.data.DropSet;
@@ -48,28 +49,29 @@ public class DropsTemplate {
         for (String id : groups.keySet()) {
             ListTag list = new ListTag();
             for (DropSet ds : groups.get(id).values()) { list.add(ds.save()); }
+            // 兼容旧版 Group_ 键前缀
             nbtTemplate.put("Group_" + id, list);
         }
         return nbtTemplate;
     }
 
     public void load(CompoundTag nbtTemplate) {
-        if (nbtTemplate.contains("DropType")) { allDropsFromGroup = nbtTemplate.getIntOr("DropType", 0) == 3; }
+        // 旧版整数 DropType 用 3 表示每组全部 新版布尔直接读
+        if (nbtTemplate.get("DropType") instanceof IntTag type) { allDropsFromGroup = type.intValue() == 3; }
         else if (nbtTemplate.contains("DropType")) { allDropsFromGroup = nbtTemplate.getBooleanOr("DropType", false); }
         groups.clear();
-        Set<String> keys = nbtTemplate.keySet();
-        for (String id : keys) {
-            if (!id.isEmpty()) {
-                if (nbtTemplate.getListOrEmpty(id).isEmpty()) { groups.put(id, new TreeMap<>()); }
-                else {
-                    for (int j = 0; j < nbtTemplate.getListOrEmpty(id).size(); j++) {
-                        DropSet ds = new DropSet(null);
-                        ds.load(nbtTemplate.getListOrEmpty(id).getCompoundOrEmpty(j));
-                        ds.pos = j;
-                        if (!groups.containsKey(id)) { groups.put(id, new TreeMap<>()); }
-                        groups.get(id).put(ds.pos, ds);
-                    }
-                }
+        for (String key : nbtTemplate.keySet()) {
+            if ("DropType".equals(key)) { continue; } // 控制键不是分组
+            // 只剥一层前缀 保存再读取才不会反复叠加
+            String id = key.startsWith("Group_") ? key.substring("Group_".length()) : key;
+            if (id.isEmpty()) { continue; }
+            ListTag list = nbtTemplate.getListOrEmpty(key);
+            if (!groups.containsKey(id)) { groups.put(id, new TreeMap<>()); }
+            for (int j = 0; j < list.size(); j++) {
+                DropSet ds = new DropSet(null);
+                ds.load(list.getCompoundOrEmpty(j));
+                ds.pos = j;
+                groups.get(id).put(ds.pos, ds);
             }
         }
     }

@@ -100,11 +100,19 @@ public class OverlayTexturedRectWrapper extends OverlayComponentWrapper implemen
 
    @Override
    public IOverlayTexturedRect setUV(float u0, float v0, float u1, float v1) {
-      textureX = (int) ((u0 % 1.0F) * 256.0F);
-      textureY = (int) ((v0 % 1.0F) * 256.0F);
-      textureMaxX = (int) ((u1 % 1.0F) * 256.0F);
-      textureMaxY = (int) ((v1 % 1.0F) * 256.0F);
+      textureX = uvToPixels(u0);
+      textureY = uvToPixels(v0);
+      textureMaxX = uvToPixels(u1);
+      textureMaxY = uvToPixels(v1);
       return this;
+   }
+
+   private static int uvToPixels(float value) {
+      // 1.0 是纹理右/下边界 取模会得 0 使宽高归零
+      if (value == 1.0F) { return 256; }
+      float f = value % 1.0F;
+      if (f < 0.0F) { f += 1.0F; }
+      return ValueUtil.correctInt((int) (f * 256.0F), 0, 256);
    }
 
    @Deprecated

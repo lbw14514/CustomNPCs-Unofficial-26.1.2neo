@@ -93,6 +93,7 @@ public class Packets {
       register(PacketDialog.class);
       register(PacketDialogDummy.class);
       register(PacketEyeBlink.class);
+      register(PacketCameraShaking.class);
       register(PacketGuiCloneOpen.class);
       register(PacketGuiClose.class);
       register(PacketGuiData.class);

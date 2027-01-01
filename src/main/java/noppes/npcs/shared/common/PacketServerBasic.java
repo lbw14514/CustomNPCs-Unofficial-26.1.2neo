@@ -45,8 +45,15 @@ public abstract class PacketServerBasic extends PacketBasic {
                List<PermissionNode<Boolean>> permissions = parent.getPermission();
                StringBuilder prs = new StringBuilder();
                if (permissions != null) {
-                  boolean isAccess = permissions.isEmpty();
+                  boolean isAccess = true;
+                  boolean hasNode = false;
                   for (PermissionNode<Boolean> permission : permissions) {
+                     // 跳过 null 节点 与 null 列表语义一致 不校验权限
+                     if (permission == null) { continue; }
+                     if (!hasNode) {
+                        hasNode = true;
+                        isAccess = false;
+                     }
                      if (!prs.isEmpty()) { prs.append(", "); }
                      prs.append(permission.getNodeName());
                      if (CustomNpcsPermissions.hasPermission(parent.player, permission)) { isAccess = true; }

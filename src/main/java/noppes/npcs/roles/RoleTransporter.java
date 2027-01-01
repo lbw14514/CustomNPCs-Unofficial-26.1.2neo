@@ -94,6 +94,17 @@ public class RoleTransporter extends RoleInterface implements IRoleTransporter {
          if (!EventHooks.onNPCRole(npc, event) && event.location != null) {
             loc = (TransportLocation) event.location;
             if (!player.isCreative()) {
+               // 先校验钱和交换物 都不足时不能先扣费或先扣物品
+               Map<ItemStack, Boolean> barterItems = null;
+               if (!loc.inventory.isEmpty()) {
+                  barterItems = Util.instance.getInventoryItemCount(player, loc.inventory);
+                  for (ItemStack stack : barterItems.keySet()) {
+                     if (!barterItems.get(stack)) {
+                        player.sendSystemMessage(Component.translatable("transporter.hover.not.money"));
+                        return;
+                     }
+                  }
+               }
                if (loc.money > 0) {
                   if (loc.money > playerdata.game.getMoney()) {
                      player.sendSystemMessage(Component.translatable("transporter.hover.not.money"));
@@ -101,14 +112,7 @@ public class RoleTransporter extends RoleInterface implements IRoleTransporter {
                   }
                   playerdata.game.addMoney(-1L * loc.money);
                }
-               if (!loc.inventory.isEmpty()) {
-                  Map<ItemStack, Boolean> barterItems = Util.instance.getInventoryItemCount(player, loc.inventory);
-                  for (ItemStack stack : barterItems.keySet()) {
-                     if (!barterItems.get(stack)) {
-                        player.sendSystemMessage(Component.translatable("transporter.hover.not.money"));
-                        return;
-                     }
-                  }
+               if (barterItems != null) {
                   for (ItemStack stack : barterItems.keySet()) {
                      int amount = stack.getCount();
                      for (int i = 0; i < player.getInventory().getContainerSize(); ++i) {

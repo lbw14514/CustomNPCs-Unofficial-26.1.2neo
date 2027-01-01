@@ -2,6 +2,7 @@ package noppes.npcs.api.wrapper;
 
 import net.minecraft.world.Container;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import noppes.npcs.NoppesUtilPlayer;
 import noppes.npcs.api.CustomNPCsException;
@@ -32,7 +33,7 @@ public class ContainerWrapper implements IContainer {
    @Override
    public ISlot getSlot(int slotId) {
       if (slotId >= 0 && slotId < this.getSize()) {
-         return new WrapperSlot(container.getSlot(slotId));
+         return new WrapperSlot(this.inventory != null ? new Slot(this.inventory, slotId, 0, 0) : container.getSlot(slotId));
       } else {
          throw new CustomNPCsException("Slot is out of range " + slotId);
       }
@@ -92,6 +93,12 @@ public class ContainerWrapper implements IContainer {
    }
 
    @Override
-   public boolean isEmpty() { return inventory == null || inventory.isEmpty(); }
+   public boolean isEmpty() {
+      if (inventory != null) { return inventory.isEmpty(); }
+      for (Slot slot : container.slots) {
+         if (!slot.getItem().isEmpty()) { return false; }
+      }
+      return true;
+   }
 
 }

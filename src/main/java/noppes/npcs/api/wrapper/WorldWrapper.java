@@ -43,6 +43,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.ChunkSource;
 import net.minecraft.world.level.entity.LevelEntityGetter;
 import net.minecraft.world.level.storage.ServerLevelData;
+import net.minecraft.world.level.storage.WritableLevelData;
 import net.minecraft.world.phys.AABB;
 import noppes.npcs.EventHooks;
 import noppes.npcs.api.CustomNPCsException;
@@ -50,6 +51,8 @@ import noppes.npcs.api.IDimension;
 import noppes.npcs.api.INbt;
 import noppes.npcs.api.IPos;
 import noppes.npcs.api.IScoreboard;
+import noppes.npcs.api.IScoreboardObjective;
+import noppes.npcs.api.IScoreboardTeam;
 import noppes.npcs.api.IWorld;
 import noppes.npcs.api.NpcAPI;
 import noppes.npcs.api.block.IBlock;
@@ -286,9 +289,10 @@ public class WorldWrapper implements IWorld {
    }
 
    public void setSpawnPoint(IBlock block) {
-      ServerLevelData info = (ServerLevelData)level.getLevelData();
-      BlockPos pos = new BlockPos(block.getX(), block.getY(), block.getZ());
-      info.setSpawn(net.minecraft.world.level.storage.LevelData.RespawnData.of(level.dimension(), pos, 0.0F, 0.0F));
+      if (level.getLevelData() instanceof WritableLevelData info) {
+         BlockPos pos = new BlockPos(block.getX(), block.getY(), block.getZ());
+         info.setSpawn(net.minecraft.world.level.storage.LevelData.RespawnData.of(level.dimension(), pos, 0.0F, 0.0F));
+      }
    }
 
    public boolean isDay() {
@@ -388,13 +392,11 @@ public class WorldWrapper implements IWorld {
    }
 
    public IPlayer<?>[] getAllPlayers() {
-      return (IPlayer<?>[]) getAllEntities(1);
-      /*List<ServerPlayer> list = Objects.requireNonNull(level.getServer()).getPlayerList().getPlayers();
-      IPlayer<?>[] arr = new IPlayer[list.size()];
-      for(int i = 0; i < list.size(); ++i) {
-         arr[i] = (IPlayer<?>) Objects.requireNonNull(NpcAPI.Instance()).getIEntity(list.get(i));
+      List<IPlayer<?>> list = new ArrayList<>();
+      for (IEntity<?> entity : getAllEntities(1)) {
+         if (entity instanceof IPlayer<?> player) { list.add(player); }
       }
-      return arr;*/
+      return list.toArray(new IPlayer<?>[0]);
    }
 
    public String getBiomeName(int x, int z) {
@@ -431,8 +433,38 @@ public class WorldWrapper implements IWorld {
    }
 
    public IScoreboard getScoreboard() {
-      return new ScoreboardWrapper(Objects.requireNonNull(level.getServer()));
+      if (level instanceof ServerLevel serverLevel && serverLevel.getServer() != null) {
+         return new ScoreboardWrapper(serverLevel.getServer());
+      }
+      // 客户端没有服务端计分板 用只读空实现避免脚本空指针
+      return CLIENT_SCOREBOARD;
    }
+
+   private static final IScoreboard CLIENT_SCOREBOARD = new IScoreboard() {
+      @Override public IScoreboardObjective[] getObjectives() { return new IScoreboardObjective[0]; }
+      @Override public IScoreboardObjective getObjective(String name) { return null; }
+      @Override public boolean hasObjective(String objective) { return false; }
+      @Override public void removeObjective(String objective) {}
+      @Override public IScoreboardObjective addObjective(String objective, String criteria) {
+         throw new CustomNPCsException("Scoreboard is only available on the server");
+      }
+      @Override public void setPlayerScore(String player, String objective, int score) {
+         throw new CustomNPCsException("Scoreboard is only available on the server");
+      }
+      @Override public int getPlayerScore(String player, String objective) { return 0; }
+      @Override public boolean hasPlayerObjective(String player, String objective) { return false; }
+      @Override public void deletePlayerScore(String player, String objective) {}
+      @Override public IScoreboardTeam[] getTeams() { return new IScoreboardTeam[0]; }
+      @Override public boolean hasTeam(String name) { return false; }
+      @Override public IScoreboardTeam addTeam(String name) {
+         throw new CustomNPCsException("Scoreboard is only available on the server");
+      }
+      @Override public IScoreboardTeam getTeam(String name) { return null; }
+      @Override public void removeTeam(String name) {}
+      @Override public IScoreboardTeam getPlayerTeam(String player) { return null; }
+      @Override public void removePlayerTeam(String player) {}
+      @Override public String[] getPlayerList() { return new String[0]; }
+   };
 
    @SuppressWarnings("unchecked")
    public void broadcast(String message) {
@@ -469,7 +501,9 @@ public class WorldWrapper implements IWorld {
    public IDimension getDimension() { return dimension; }
 
    public String getName() {
-      return ((ServerLevelData)level.getLevelData()).getLevelName();
+      if (level.getLevelData() instanceof ServerLevelData data) { return data.getLevelName(); }
+      // 客户端 ClientLevelData 没有存档名 退回维度标识
+      return level.dimension().identifier().toString();
    }
 
    public BlockPos getMCBlockPos(int x, int y, int z) {
@@ -487,50 +521,33 @@ public class WorldWrapper implements IWorld {
    // New from Unofficial (BetaZavr)
    @SuppressWarnings("unchecked")
    private @Nonnull Iterator<Entity> getAllEntitiesInLevel() {
-      if (level instanceof ServerLevel) { return ((ServerLevel) level).getEntities().getAll().iterator(); }
+      if (level instanceof ServerLevel serverLevel) { return serverLevel.getEntities().getAll().iterator(); }
       else if (level != null) { // ClientLevel
-         Method getEntities = null;
-         try { getEntities = level.getClass().getMethod("m_142646_", long.class); } catch (Exception ignored) {}
-         if (getEntities == null) {
-            try { getEntities = level.getClass().getMethod("getEntities", long.class); } catch (Exception ignored) {}
-         }
-         if (getEntities != null) {
-            try {
-               getEntities.setAccessible(true);
-               return ((LevelEntityGetter<Entity>) getEntities.invoke(level)).getAll().iterator();
+         try {
+            Method entitiesForRendering = level.getClass().getMethod("entitiesForRendering");
+            Object result = entitiesForRendering.invoke(level);
+            if (result instanceof Iterable<?> iterable) {
+               return ((Iterable<Entity>) iterable).iterator();
             }
-            catch (Exception ignored) {}
          }
+         catch (Exception ignored) {}
+         try {
+            Method getEntities = level.getClass().getDeclaredMethod("getEntities");
+            getEntities.setAccessible(true);
+            Object result = getEntities.invoke(level);
+            if (result instanceof LevelEntityGetter<?> getter) {
+               return ((Iterable<Entity>) getter.getAll()).iterator();
+            }
+         }
+         catch (Exception ignored) {}
       }
       return Collections.emptyIterator();
    }
 
-   @SuppressWarnings("unchecked")
    private @Nullable Entity getEntityInLevel(UUID uuid) {
-      if (level instanceof ServerLevel) {
-         return ((ServerLevel) level).getEntity(uuid);
-      }
-      else if (level != null) { // ClientLevel
-
-         Method method = null;
-         try { method = level.getClass().getMethod("m_104735_", int.class); } catch (Exception ignored) {}
-         if (method == null) {
-            try { method = level.getClass().getMethod("entitiesForRendering", int.class); } catch (Exception ignored) {}
-         }
-         if (method != null) {
-            try {
-               method.setAccessible(true);
-               for (Entity e : (Iterable<Entity>) method.invoke(level, uuid)) {
-                  if (e != null && e.getUUID().equals(uuid)) {
-                     return e;
-                  }
-               }
-               return null;
-            }
-            catch (Exception ignored) {}
-         }
-      }
-      return null;
+      if (level == null) { return null; }
+      // 26.1 Level.getEntity(UUID) 客户端服务端都可用
+      return level.getEntity(uuid);
    }
 
 }

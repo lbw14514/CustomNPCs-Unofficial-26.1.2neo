@@ -119,11 +119,11 @@ public class SPacketBankBuy extends PacketServerBasic {
                         if (!upgrade) { player.sendSystemMessage(Component.translatable("hover.operation.not.money")); }
                      }
                      if (cs.upgradeDonat > 0) {
-                        if (upgrade) { upgrade = data.game.getDonat() >= cs.upgradeDonat; }
+                        if (upgrade) { upgrade = data.game.getDonat() >= (long) cs.upgradeDonat * (long) size; }
                         if (!upgrade) { player.sendSystemMessage(Component.translatable("hover.operation.not.donat")); }
                      }
                      if (upgrade) {
-                        if (!cs.openStack.isEmpty()) { Util.instance.removeItem(player, cs.upgradeStack, cs.upgradeStack.getCount() * size, false, false); }
+                        if (!cs.upgradeStack.isEmpty()) { Util.instance.removeItem(player, cs.upgradeStack, cs.upgradeStack.getCount() * size, false, false); }
                         if (cs.upgradeMoney > 0) { data.game.addMoney((long) -cs.upgradeMoney * (long) size); }
                         if (cs.upgradeDonat > 0) { data.game.addDonat((long) -cs.upgradeDonat * (long) size); }
                      }

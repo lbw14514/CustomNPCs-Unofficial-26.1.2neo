@@ -36,7 +36,10 @@ public class SPacketCustomGuiScrollClick extends PacketServerBasic {
 
    @Override
    public List<PermissionNode<Boolean>> getPermission() {
-      if (player.containerMenu instanceof ContainerCustomGui container) { return Collections.singletonList(container.activeGui.getPermission()); }
+      if (player.containerMenu instanceof ContainerCustomGui container) {
+         PermissionNode<Boolean> permission = container.activeGui.getPermission();
+         return permission == null ? null : Collections.singletonList(permission);
+      }
       return null;
    }
 
@@ -61,7 +64,8 @@ public class SPacketCustomGuiScrollClick extends PacketServerBasic {
          if (comp instanceof CustomGuiScrollWrapper scroll) {
             if (scroll.isMultiSelect()) {
                List<Integer> list = Arrays.stream(scroll.getSelection()).boxed().collect(Collectors.toList());
-               if (list.contains(slotId)) { list.remove(slotId); }
+               // 按值移除选中项 直接传 int 会走下标重载删错元素或越界
+               if (list.contains(slotId)) { list.remove(Integer.valueOf(slotId)); }
                else { list.add(slotId); }
                scroll.setSelection(list.stream().mapToInt(Integer::intValue).toArray());
             }

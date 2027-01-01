@@ -10,8 +10,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
@@ -29,10 +32,16 @@ import noppes.npcs.client.renderer.obj.ModelBuffer;
 import noppes.npcs.client.renderer.obj.ParameterizedModel;
 import noppes.npcs.fluids.CustomFluid;
 import noppes.npcs.shared.client.gui.GuiBasic;
+import noppes.npcs.shared.client.gui.GuiTextAreaScreen;
 import noppes.npcs.shared.client.gui.components.GuiButtonNop;
 import noppes.npcs.shared.client.gui.components.GuiCustomScrollNop;
 import noppes.npcs.shared.client.gui.listeners.ICustomScrollListener;
+import noppes.npcs.shared.common.util.LogWriter;
+import noppes.npcs.util.ModData;
+import noppes.npcs.util.NBTJsonUtil;
+import noppes.npcs.util.Util;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -62,6 +71,9 @@ public class GuiManageCustomElements extends GuiBasic implements ICustomScrollLi
     protected final Map<Component, ICustomElement> existingElements = new HashMap<>();
     // obj particle
     protected ParameterizedModel objParticle = null;
+    // 编辑器返回后写回 js 文件
+    protected boolean pendingElementNew;
+    protected String pendingElementOldName;
 
     public GuiManageCustomElements() {
         super();
@@ -154,22 +166,114 @@ public class GuiManageCustomElements extends GuiBasic implements ICustomScrollLi
 
     private void openEditor(boolean isNew) {
         if (scrollSubtypes.hasSelected()) {
-            // TODO: open creation GUI for selectedSubtype under currentType
-            switch (currentType) {
-                case 1: {
+            ICustomElement element = null;
+            if (!isNew) {
+                if (!scrollElements.hasSelected()) { return; }
+                element = existingElements.get(scrollElements.getNormalSelected());
+                if (element == null) { return; }
+            }
+            CompoundTag data = element == null ? getDefaultElementNbt() : element.getCustomNbt().getMCNBT().copy();
+            pendingElementNew = element == null;
+            pendingElementOldName = element == null ? null : element.getCustomName();
+            setSubGui(new GuiTextAreaScreen(0, NBTJsonUtil.Convert(data)).enableHighlighting());
+        }
+    }
 
-                    break;
-                } // item
-                case 2: {
+    @Override
+    public void subGuiClosed(Screen subgui) {
+        if (subgui instanceof GuiTextAreaScreen gui && gui.text != null) {
+            boolean isNew = pendingElementNew;
+            String oldName = pendingElementOldName;
+            pendingElementNew = false;
+            pendingElementOldName = null;
+            try {
+                saveElementNbt(currentType, isNew ? null : oldName, NBTJsonUtil.Convert(gui.text));
+            } catch (Exception e) { LogWriter.error("Failed saving custom element", e); }
+            init();
+        }
+    }
 
-                    break;
-                } // particle
-                default:  {
-
-                    break;
-                } // block
+    private CompoundTag getDefaultElementNbt() {
+        int subtype = scrollSubtypes.getSelectedIndex();
+        CompoundTag data;
+        switch (currentType) {
+            case 1: {
+                switch (subtype) {
+                    case 1: data = ModData.getExampleWeapon(); break;
+                    case 2: data = ModData.getExampleTool(); break;
+                    case 3: data = ModData.getExampleArmor(); break;
+                    case 4: data = ModData.getExampleShield(); break;
+                    case 5: data = ModData.getExampleBow(); break;
+                    case 6: data = ModData.getExampleFood(); break;
+                    case 7: data = ModData.getExamplePotion(); break;
+                    case 8: data = ModData.getExampleFishingRod(); break;
+                    default: data = ModData.getExampleItem(); break;
+                }
+                break;
+            }
+            case 2: {
+                data = subtype == 1 ? ModData.getExampleOBJParticle() : ModData.getExampleParticle();
+                break;
+            }
+            default: {
+                switch (subtype) {
+                    case 1: data = ModData.getExampleLiquid(); break;
+                    case 2: data = ModData.getExampleChest(); break;
+                    case 3: data = ModData.getExampleStairs(); break;
+                    case 4: data = ModData.getExampleSlab(); break;
+                    case 5: data = ModData.getExamplePortal(); break;
+                    case 6: data = ModData.getExampleDoor(); break;
+                    default: data = ModData.getExampleBlock(); break;
+                }
+                break;
             }
         }
+        data = data.copy();
+        data.remove("-Description");
+        return data;
+    }
+
+    private void saveElementNbt(int type, String oldName, CompoundTag data) throws Exception {
+        String fileName;
+        String listKey;
+        if (type == 1) {
+            fileName = "custom_items.js";
+            listKey = "Items";
+        }
+        else if (type == 2) {
+            fileName = "custom_particles.js";
+            listKey = "Particles";
+        }
+        else {
+            fileName = "custom_blocks.js";
+            listKey = "Blocks";
+        }
+        File file = new File(CustomNpcs.Dir, fileName);
+        CompoundTag root = file.exists() ? NBTJsonUtil.LoadFile(file) : new CompoundTag();
+        ListTag oldList = root.getListOrEmpty(listKey);
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < oldList.size(); i++) {
+            names.add(oldList.getCompoundOrEmpty(i).getStringOr("RegistryName", ""));
+        }
+        String name = NoppesUtilServer.validPath(data.getStringOr("RegistryName", ""));
+        if (name.isEmpty()) { name = oldName == null ? "custom" : oldName; }
+        if (oldName == null || !name.equals(oldName)) {
+            while (names.contains(name)) { name += "_"; }
+        }
+        data.putString("RegistryName", name);
+        ListTag newList = new ListTag();
+        boolean replaced = false;
+        for (int i = 0; i < oldList.size(); i++) {
+            CompoundTag entry = oldList.getCompoundOrEmpty(i);
+            if (oldName != null && !replaced && oldName.equals(entry.getStringOr("RegistryName", ""))) {
+                newList.add(data);
+                replaced = true;
+            }
+            else { newList.add(entry); }
+        }
+        if (!replaced) { newList.add(data); }
+        root.put(listKey, newList);
+        if (!Util.instance.saveFile(file, root)) { LogWriter.error("Failed writing " + file.getName()); }
     }
 
     @Override

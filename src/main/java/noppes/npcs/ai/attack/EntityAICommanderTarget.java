@@ -35,17 +35,31 @@ public class EntityAICommanderTarget extends EntityAICustom {
 		npcs.clear();
 	}
 
+	private void releaseNpcs(boolean sendHome) {
+		for (EntityNPCInterface n : npcs) {
+			// 只清自己征召的 避免误清已转给其他指挥官的同伴
+			if (n.aiOwnerNPC == npc) { n.aiOwnerNPC = null; }
+			if (sendHome && n.isAlive() && n.ais.returnToStart) {
+				n.getNavigation().moveTo(n.getStartXPos(), n.getStartYPos(), n.getStartZPos(), 2.0d);
+			}
+		}
+		npcs.clear();
+	}
+
 	private void reset() {
 		done = false;
 		time = 0;
 		if (npc.currentAnimation != baseAnimation) { npc.setCurrentAnimation(baseAnimation); }
-		for (EntityNPCInterface n : npcs) {
-			if (n.isAlive()) {
-				n.aiOwnerNPC = null;
-				if (n.ais.returnToStart) { n.getNavigation().moveTo(n.getStartXPos(), n.getStartYPos(), n.getStartZPos(), 2.0d); }
-			}
-		}
-		npcs.clear();
+		releaseNpcs(true);
+	}
+
+	@Override
+	public void stop() {
+		super.stop();
+		done = false;
+		time = 0;
+		if (npc.currentAnimation != baseAnimation) { npc.setCurrentAnimation(baseAnimation); }
+		releaseNpcs(true);
 	}
 
 	@Override

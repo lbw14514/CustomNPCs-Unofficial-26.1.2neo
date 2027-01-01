@@ -108,6 +108,7 @@ public class Availability implements ICompatibilty, IAvailability {
       scoreboards.clear();
       playerNames.clear();
       moneys.clear();
+      regions.clear();
    }
 
    public boolean isAvailable(Player player) {
@@ -143,7 +144,9 @@ public class Availability implements ICompatibilty, IAvailability {
          if (!stackAvailable(player, stacksData.get(pos), stacks.getItem(pos))) { return false; }
       }
       for (int id : regions.keySet()) {
-         if (!regionAvailable(player, regions.get(id), BorderController.getInstance().regions.get(id))) { return false; }
+         Zone3D region = BorderController.getInstance().regions.get(id);
+         // 区域被删后按无此条件跳过 与 checkHasOptions 不计入保持一致
+         if (region != null && !regionAvailable(player, regions.get(id), region)) { return false; }
       }
       boolean returnName = false;
       boolean hasOnly = false;
@@ -364,7 +367,7 @@ public class Availability implements ICompatibilty, IAvailability {
    }
 
    private void initScore(String objective) {
-      if (objective != null && objective.isEmpty() && CustomNpcs.Server != null) {
+      if (objective != null && !objective.isEmpty() && CustomNpcs.Server != null) {
          Availability.scores.add(objective);
          for (ServerLevel level: CustomNpcs.Server.getAllLevels()) {
             ServerScoreboard board = level.getScoreboard();
@@ -447,8 +450,8 @@ public class Availability implements ICompatibilty, IAvailability {
             if (compound.getIntOr("AvailabilityQuest" + key + "Id", 0) > 0) {
                int v = compound.getIntOr("AvailabilityQuest" + key, 0);
                if (v < 0) { v *= -1; }
-               if (v >= EnumAvailabilityDialog.values().length) { v %= EnumAvailabilityDialog.values().length; }
-               dialogues.put(compound.getIntOr("AvailabilityQuest" + key + "Id", 0), EnumAvailabilityDialog.values()[v]);
+               if (v >= EnumAvailabilityQuest.values().length) { v %= EnumAvailabilityQuest.values().length; }
+               quests.put(compound.getIntOr("AvailabilityQuest" + key + "Id", 0), EnumAvailabilityQuest.values()[v]);
             }
          }
       } // OLD versions
@@ -536,9 +539,22 @@ public class Availability implements ICompatibilty, IAvailability {
       if (compound.contains("AvailabilityMoneys")) {
          for (int i = 0; i < compound.getListOrEmpty("AvailabilityMoneys").size(); i++) {
             CompoundTag nbtMoney = compound.getListOrEmpty("AvailabilityMoneys").getCompoundOrEmpty(i);
-            int t = nbtMoney.getIntOr("EqualsType", 0);
+            int t;
+            // Type 才是货币种类 旧存档缺 Type 时沿用旧加载器按 EqualsType 推断的读法 不凭空指定货币
+            if (nbtMoney.contains("Type")) { t = nbtMoney.getIntOr("Type", 0); }
+            else { t = nbtMoney.getIntOr("EqualsType", 0); }
             if (t < 0) { t *= -1; }
             moneys.put(EnumAvailabilityMoney.values()[t % EnumAvailabilityMoney.values().length], new AvailabilityMoneyData(nbtMoney));
+         }
+      }
+
+      if (compound.contains("AvailabilityRegions")) {
+         for (int i = 0; i < compound.getListOrEmpty("AvailabilityRegions").size(); i++) {
+            CompoundTag nbtRegion = compound.getListOrEmpty("AvailabilityRegions").getCompoundOrEmpty(i);
+            int v = nbtRegion.getIntOr("Availability", 0);
+            if (v < 0) { v *= -1; }
+            if (v >= EnumAvailabilityRegion.values().length) { v %= EnumAvailabilityRegion.values().length; }
+            regions.put(nbtRegion.getIntOr("ID", 0), EnumAvailabilityRegion.values()[v]);
          }
       }
 
@@ -644,6 +660,15 @@ public class Availability implements ICompatibilty, IAvailability {
          listM.add(nbtMoney);
       }
       compound.put("AvailabilityMoneys", listM);
+
+      ListTag listR = new ListTag();
+      for (int id : regions.keySet()) {
+         CompoundTag nbtRegion = new CompoundTag();
+         nbtRegion.putInt("ID", id);
+         nbtRegion.putInt("Availability", regions.get(id).ordinal());
+         listR.add(nbtRegion);
+      }
+      compound.put("AvailabilityRegions", listR);
 
       return compound;
    }
@@ -917,7 +942,7 @@ public class Availability implements ICompatibilty, IAvailability {
       if (!dialogues.isEmpty()) {
          data = Component.empty();
          for (int id : dialogues.keySet()) {
-            if (dialogues.get(id) != EnumAvailabilityDialog.Always) {continue; }
+            if (dialogues.get(id) == EnumAvailabilityDialog.Always) {continue; }
             IDialog d = DialogController.instance.get(id);
             data.append(" ")
                     .append(Component.translatable("availability." + dialogues.get(id).name().toLowerCase()))
@@ -937,7 +962,7 @@ public class Availability implements ICompatibilty, IAvailability {
       if (!quests.isEmpty()) {
          data = Component.empty();
          for (int id : quests.keySet()) {
-            if (quests.get(id) != EnumAvailabilityQuest.Always) { continue; }
+            if (quests.get(id) == EnumAvailabilityQuest.Always) { continue; }
             IQuest q = QuestController.instance.get(id);
             data.append(" ");
             if (q == null || gm) {

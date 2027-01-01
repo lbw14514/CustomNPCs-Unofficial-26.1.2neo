@@ -324,7 +324,10 @@ public class ClientProxy extends CommonProxy {
             }
             break;
          }
-         //case ManageMail: returnGui = new GuiNpcManageLinkedNpc(preEvent.npc); break;
+         case ManageMail: returnGui = new GuiNpcManageMail(preEvent.npc); break;
+         case CompanionTrader:
+            // 旧版与 26.1 均无同伴商人界面类且 CompanionTrader 无交易数据 保持返回 null 不误接其它界面
+            break;
          case ManageGame: returnGui = new GuiYellowDialogEditor(); break;
          case EditClientScript: returnGui = new GuiScriptClient(); break;
          case PermissionsEdit: returnGui = new GuiPermissionsEdit(); break;
@@ -506,17 +509,19 @@ public class ClientProxy extends CommonProxy {
              case 3 -> KeyModifier.ALT;
              default -> KeyModifier.NONE;
          };
+         KeyMapping keyMapping = (KeyMapping) ((KeyConfig) ks).getMCKeyBinding();
+         if (keyMapping == null) { continue; }
          boolean added = true;
          for (KeyMapping kbD : keyBindings) {
-            if (kbD.getKeyModifier() == modifier &&
+            if (kbD == keyMapping || (kbD.getKeyModifier() == modifier &&
                     kbD.getName().equals(ks.getName()) &&
                     kbD.getDefaultKey().getValue() == ks.getKeyId() &&
-                    kbD.getCategory().equals(ks.getCategory())) {
+                    kbD.getCategory().equals(keyMapping.getCategory()))) {
                added = false;
                break;
             }
          }
-         if (added) { keyBindings.add((KeyMapping) ((KeyConfig) ks).getMCKeyBinding()); }
+         if (added) { keyBindings.add(keyMapping); }
       }
       Minecraft.getInstance().options.keyMappings = keyBindings.toArray(new KeyMapping[0]);
    }
@@ -537,9 +542,10 @@ public class ClientProxy extends CommonProxy {
 
    @Override
    public void playSound(SoundSource category, String sound, double x, double y, double z, float volume, float pitch, boolean streaming, boolean looping) {
-      if (category != SoundSource.MUSIC) {
-         if (streaming) { MusicController.Instance.playStreaming(Identifier.parse(sound), getPlayer(), looping); }
-         else { MusicController.Instance.playMusic(Identifier.parse(sound), getPlayer(), looping); }
+      if (category == SoundSource.MUSIC) {
+         // PlayerWrapper.playMusic 把 background 传进 streaming 形参 与 PacketPlayMusic 的 !background 相反 这里对齐网络路径
+         if (streaming) { MusicController.Instance.playMusic(Identifier.parse(sound), getPlayer(), looping); }
+         else { MusicController.Instance.playStreaming(Identifier.parse(sound), getPlayer(), looping); }
       }
       else {
          MusicController.Instance.playSound(category, sound, x, y, z, volume, pitch);

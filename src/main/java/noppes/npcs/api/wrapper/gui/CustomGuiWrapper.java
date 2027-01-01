@@ -158,8 +158,10 @@ public class CustomGuiWrapper
    @Override
    public void update() {
       if (player instanceof ServerPlayer) {
-         if (player.getMCEntity().containerMenu instanceof ContainerCustomGui) { Packets.send((ServerPlayer) player.getMCEntity(), new PacketGuiData(getRootGui().toNBT())); }
-         ((ContainerCustomGui) player.getMCEntity().containerMenu).setGui(getActiveGui(), player.getMCEntity());
+         if (player.getMCEntity().containerMenu instanceof ContainerCustomGui container) {
+            Packets.send((ServerPlayer) player.getMCEntity(), new PacketGuiData(getRootGui().toNBT()));
+            container.setGui(getActiveGui(), player.getMCEntity());
+         }
       }
    }
 
@@ -219,5 +221,7 @@ public class CustomGuiWrapper
 
    // New from Unofficial (BetaZavr)
    public PermissionNode<Boolean> getPermission() { return permission; }
+
+   public void setPermission(PermissionNode<Boolean> permissionIn) { permission = permissionIn; }
 
 }

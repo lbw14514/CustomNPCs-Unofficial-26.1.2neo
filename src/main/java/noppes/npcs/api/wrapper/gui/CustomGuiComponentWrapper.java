@@ -87,12 +87,12 @@ public abstract class CustomGuiComponentWrapper implements ICustomGuiComponent {
 
    @Override
    public int getPosX() {
-      return posX;
+      return posX + offsets[0];
    }
 
    @Override
    public int getPosY() {
-      return posY;
+      return posY + offsets[1];
    }
 
    @Override
@@ -168,6 +168,8 @@ public abstract class CustomGuiComponentWrapper implements ICustomGuiComponent {
          if (!list.isEmpty()) { nbt.put("hover", list); }
       }
       nbt.putInt("type", getType());
+      nbt.putInt("offsetType", offsetType);
+      nbt.putIntArray("offsets", offsets);
       return nbt;
    }
 
@@ -183,6 +185,10 @@ public abstract class CustomGuiComponentWrapper implements ICustomGuiComponent {
          ListTag list = nbt.getListOrEmpty("hover");
          for (int i = 0; i < list.size(); ++i) { hoverText.add(noppes.npcs.util.ComponentJson.fromJson(list.getStringOr(i, ""))); }
       }
+      offsetType = nbt.getIntOr("offsetType", 0);
+      int[] savedOffsets = nbt.getIntArray("offsets").orElse(new int[0]);
+      offsets[0] = savedOffsets.length > 0 ? savedOffsets[0] : 0;
+      offsets[1] = savedOffsets.length > 1 ? savedOffsets[1] : 0;
       return this;
    }
 

@@ -14,6 +14,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -186,11 +187,102 @@ public class ItemStackWrapper implements IItemStack {
 
    @Override
    public INbt getNbt() {
-      CompoundTag compound = StackNbt.getTag(item);
-      if (compound == null) {
-         StackNbt.setTag(item, compound = new CompoundTag());
+      // CUSTOM_DATA 只能整体替换 副本上的写入要通过写回包装落到物品上
+      return new ItemNbtWrapper(item, StackNbt.getTag(item));
+   }
+
+   protected static class ItemNbtWrapper extends NBTWrapper {
+      private final ItemStack stack;
+      private final CompoundTag root;
+
+      public ItemNbtWrapper(ItemStack stack, CompoundTag root) { this(stack, root, root); }
+
+      private ItemNbtWrapper(ItemStack stack, CompoundTag root, CompoundTag tag) {
+         super(tag);
+         this.stack = stack;
+         this.root = root;
       }
-      return new NBTWrapper(compound);
+
+      private void flush() {
+         // 空堆是共享单例 不能往它身上写组件
+         if (stack.isEmpty()) { return; }
+         StackNbt.setTag(stack, root);
+      }
+
+      @Override
+      public void remove(String key) { super.remove(key); flush(); }
+
+      @Override
+      public void setBoolean(String key, boolean value) { super.setBoolean(key, value); flush(); }
+
+      @Override
+      public void setShort(String key, short value) { super.setShort(key, value); flush(); }
+
+      @Override
+      public void setInteger(String key, int value) { super.setInteger(key, value); flush(); }
+
+      @Override
+      public void setByte(String key, byte value) { super.setByte(key, value); flush(); }
+
+      @Override
+      public void setLong(String key, long value) { super.setLong(key, value); flush(); }
+
+      @Override
+      public void setDouble(String key, double value) { super.setDouble(key, value); flush(); }
+
+      @Override
+      public void setFloat(String key, float value) { super.setFloat(key, value); flush(); }
+
+      @Override
+      public void setString(String key, String value) { super.setString(key, value); flush(); }
+
+      @Override
+      public void setByteArray(String key, byte[] value) { super.setByteArray(key, value); flush(); }
+
+      @Override
+      public void setIntegerArray(String key, int[] value) { super.setIntegerArray(key, value); flush(); }
+
+      @Override
+      public void setList(String key, Object[] values) { super.setList(key, values); flush(); }
+
+      @Override
+      public void addToList(String keyList, Object value) { super.addToList(keyList, value); flush(); }
+
+      @Override
+      public void setCompound(String key, INbt value) { super.setCompound(key, value); flush(); }
+
+      @Override
+      public void clear() { super.clear(); flush(); }
+
+      @Override
+      public void merge(INbt nbt) { super.merge(nbt); flush(); }
+
+      @Override
+      public void mcSetTag(String key, Tag tag) { super.mcSetTag(key, tag); flush(); }
+
+      @Override
+      public INbt getCompound(String key) {
+         CompoundTag parent = getMCNBT();
+         CompoundTag child = parent.getCompound(key).orElse(null);
+         if (child == null) {
+            child = new CompoundTag();
+            parent.put(key, child);
+            flush();
+         }
+         return new ItemNbtWrapper(stack, root, child);
+      }
+
+      @Override
+      public Object[] getList(String key, int type) {
+         Object[] values = super.getList(key, type);
+         ListTag list = getMCNBT().getListOrEmpty(key);
+         for (int i = 0; i < values.length && i < list.size(); ++i) {
+            if (values[i] instanceof NBTWrapper) {
+               values[i] = new ItemNbtWrapper(stack, root, list.getCompoundOrEmpty(i));
+            }
+         }
+         return values;
+      }
    }
 
    @Override
@@ -210,11 +302,12 @@ public class ItemStackWrapper implements IItemStack {
          if (living.getMCEntity() instanceof net.minecraft.world.entity.LivingEntity livingEntity) { item.hurtAndBreak(damage, livingEntity, EquipmentSlot.MAINHAND); }
       }
       else if (item.isDamageableItem()) {
-         if (item.getDamageValue() <= damage) {
+         int newDamage = item.getDamageValue() + damage;
+         if (newDamage >= item.getMaxDamage()) {
             item.shrink(1);
             item.setDamageValue(0);
          } else {
-            item.setDamageValue(item.getDamageValue() - damage);
+            item.setDamageValue(newDamage);
          }
       }
    }

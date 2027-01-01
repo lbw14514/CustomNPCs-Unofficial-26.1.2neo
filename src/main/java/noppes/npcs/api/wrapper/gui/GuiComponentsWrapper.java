@@ -241,7 +241,7 @@ public class GuiComponentsWrapper implements IComponentsWrapper {
             for(int col = 0; col < 9; ++col) {
                CustomGuiItemSlotWrapper slot = new CustomGuiItemSlotWrapper(x + col * 18, y + row * 18, player.getMCEntity());
                slot.setId(9 + row * 9 + col);
-               playerSlots.add(slot);
+               newPlayerSlots.add(slot);
             }
          }
          y += 58;

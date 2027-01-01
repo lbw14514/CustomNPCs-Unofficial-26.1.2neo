@@ -203,15 +203,11 @@ public class CmdScript {
                     return 1;
                 }));
         command.then(Commands.literal("run").requires((source) -> source.permissions().hasPermission(CustomNpcs.NoppesCommandOpOnly ? net.minecraft.server.permissions.Permissions.COMMANDS_OWNER : net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
-                .executes((context) -> {
-                    IWorld world = Objects.requireNonNull(NpcAPI.Instance()).getIWorld(context.getSource().getLevel());
-                    Vec3 bpos = context.getSource().getPosition();
-                    IPos pos = Objects.requireNonNull(NpcAPI.Instance()).getIPos(bpos.x, bpos.y, bpos.z);
-                    String args = StringArgumentType.getString(context, "remainingArgs");
-                    WorldEvent.ScriptCommandEvent event = new WorldEvent.ScriptCommandEvent(world, pos, args.split(" "));
-                    EventHooks.onWorldScriptEvent(event);
-                    return 1;
-                }));
+                .executes((context) -> runScriptCommand(context.getSource(), new String[0]))
+                .then(Commands.argument("remainingArgs", StringArgumentType.greedyString())
+                        .executes((context) -> runScriptCommand(context.getSource(),
+                                StringArgumentType.getString(context, "remainingArgs").split(" ")))
+                ));
         command.then(Commands.literal("list").requires((source) -> source.permissions().hasPermission(CustomNpcs.NoppesCommandOpOnly ? net.minecraft.server.permissions.Permissions.COMMANDS_OWNER : net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                 .then(Commands.literal("blocks")
                         .executes((context) -> {
@@ -273,6 +269,16 @@ public class CmdScript {
                 )
         );
         return command;
+    }
+
+    private static int runScriptCommand(CommandSourceStack source, String[] args) {
+        NpcAPI api = Objects.requireNonNull(NpcAPI.Instance());
+        IWorld world = api.getIWorld(source.getLevel());
+        Vec3 bpos = source.getPosition();
+        IPos pos = api.getIPos(bpos.x, bpos.y, bpos.z);
+        WorldEvent.ScriptCommandEvent event = new WorldEvent.ScriptCommandEvent(world, pos, args);
+        EventHooks.onWorldScriptEvent(event);
+        return 1;
     }
 
     private static SuggestionProvider<CommandSourceStack> getEventSuggests(int type) {

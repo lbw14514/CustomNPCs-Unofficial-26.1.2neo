@@ -96,6 +96,6 @@ ScoreboardTeamWrapper implements IScoreboardTeam {
    }
 
    public boolean hasPlayer(String player) {
-      return this.board.getPlayersTeam(player) != null;
+      return this.board.getPlayersTeam(player) == this.team;
    }
 }

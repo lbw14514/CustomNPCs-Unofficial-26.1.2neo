@@ -43,11 +43,12 @@ public class CustomGuiButtonListWrapper extends CustomGuiButtonWrapper implement
    public CustomGuiButtonListWrapper setValues(String... valuesIn) {
       if (valuesIn != null && valuesIn.length != 0) {
          values = valuesIn;
-         selected %= valuesIn.length;
+         selected = Math.floorMod(selected, valuesIn.length);
          setLabel(values[selected]);
       }
       else {
          values = new String[0];
+         selected = 0;
          setLabel("");
       }
       return this;
@@ -58,9 +59,12 @@ public class CustomGuiButtonListWrapper extends CustomGuiButtonWrapper implement
 
    @Override
    public CustomGuiButtonListWrapper setSelected(int selectedIn) {
-      if (selectedIn < 0) { selectedIn += values.length; }
-      if (selectedIn >= values.length) { selectedIn %= values.length; }
-      selected = selectedIn;
+      if (values.length == 0) {
+         selected = 0;
+         setLabel("");
+         return this;
+      }
+      selected = Math.floorMod(selectedIn, values.length);
       setLabel(values[selected]);
       return this;
    }
@@ -100,6 +104,7 @@ public class CustomGuiButtonListWrapper extends CustomGuiButtonWrapper implement
       super.fromNBT(nbt);
       selected = nbt.getIntOr("selected", 0);
       values = nbt.getListOrEmpty("values").stream().map(t -> t.asString().orElse("")).toArray(String[]::new);
+      selected = values.length == 0 ? 0 : Math.floorMod(selected, values.length);
       left.fromNBT(nbt.getCompoundOrEmpty("left"));
       right.fromNBT(nbt.getCompoundOrEmpty("right"));
       return this;

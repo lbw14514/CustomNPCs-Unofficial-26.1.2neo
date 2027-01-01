@@ -3,9 +3,12 @@ package noppes.npcs.packets.server;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
+import noppes.npcs.CustomItems;
 import noppes.npcs.CustomNpcs;
+import noppes.npcs.CustomNpcsPermissions;
 import noppes.npcs.shared.common.PacketServerBasic;
 
+import java.util.Collections;
 import java.util.List;
 
 public class SPacketDimensionRecreate extends PacketServerBasic {
@@ -19,10 +22,10 @@ public class SPacketDimensionRecreate extends PacketServerBasic {
     public boolean requiresNpc() { return false; }
 
     @Override
-    public List<PermissionNode<Boolean>> getPermission() { return null; }
+    public List<PermissionNode<Boolean>> getPermission() { return Collections.singletonList(CustomNpcsPermissions.TOOL_TELEPORTER); }
 
     @Override
-    public boolean toolAllowed(ItemStack item) { return true; }
+    public boolean toolAllowed(ItemStack item) { return item.getItem() == CustomItems.teleporter; }
 
     public static void encode(SPacketDimensionRecreate msg, FriendlyByteBuf buf) { buf.writeInt(msg.dimensionId); }
 

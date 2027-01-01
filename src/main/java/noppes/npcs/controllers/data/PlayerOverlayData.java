@@ -102,8 +102,12 @@ public class PlayerOverlayData implements IPlayerData {
 
     @Override
     public void load(CompoundTag compound) {
-        if (compound == null || !compound.contains(dataName) || !compound.contains("HUDData")) { return; }
-        CompoundTag overlayNBT = compound.contains(dataName) ? compound.getCompoundOrEmpty(dataName) : compound.getCompoundOrEmpty("HUDData");
+        if (compound == null) { return; }
+        // 旧存档可能只有 HUDData
+        CompoundTag overlayNBT;
+        if (compound.contains(dataName)) { overlayNBT = compound.getCompoundOrEmpty(dataName); }
+        else if (compound.contains("HUDData")) { overlayNBT = compound.getCompoundOrEmpty("HUDData"); }
+        else { return; }
         int[] iK = overlayNBT.getIntArray("KeyPress").orElse(new int[0]);
         int[] iM = overlayNBT.getIntArray("MousePress").orElse(new int[0]);
         keyPress.clear();
@@ -111,11 +115,14 @@ public class PlayerOverlayData implements IPlayerData {
         for (int key : iK) { keyPress.add(key); }
         for (int key : iM) { mousePress.add(key); }
         showElementTypes.clear();
-        ListTag list = compound.getListOrEmpty("ShowElementTypes");
+        ListTag list = overlayNBT.getListOrEmpty("ShowElementTypes");
         for (int i = 0; i < list.size(); i++) {
             CompoundTag nbt = list.getCompoundOrEmpty(i);
-            String location = nbt.getStringOr("K", "");
-            if (nbt.contains("K")) { // 1.12.2
+            String location;
+            if (nbt.getString("K").isPresent()) {
+                location = nbt.getStringOr("K", "");
+            }
+            else { // 1.12.2 存整数枚举
                 location = switch (nbt.getIntOr("K", 0)) {
                     case 0 -> ALL_ELEMENTS.toString();
                     case 1 -> "helmet";
@@ -153,7 +160,7 @@ public class PlayerOverlayData implements IPlayerData {
                 CompoundTag nbt = list.getCompoundOrEmpty(i);
                 if (overlays.contains(nbt.getIntOr("id", 0))) {
                     OverlayWrapper wrapper = new OverlayWrapper(0);
-                    wrapper.load(new NBTWrapper(compound));
+                    wrapper.load(new NBTWrapper(nbt));
                     qData.addOverlay(wrapper);
                 }
             }

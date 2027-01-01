@@ -111,11 +111,12 @@ public class Blueprint implements ISchematic {
    @Override
    public short getWidth() { return this.getSizeX(); }
 
+   // 调用方统一把 Height 当垂直 Y 轴、Length 当 Z 轴，这里与 structure[y][z][x] 对齐，旧代码两轴写反
    @Override
-   public short getHeight() { return getSizeZ(); }
+   public short getHeight() { return getSizeY(); }
 
    @Override
-   public short getLength() { return getSizeY(); }
+   public short getLength() { return getSizeZ(); }
 
    @Override
    public int getBlockEntityDimensions() { return tileEntities.length; }

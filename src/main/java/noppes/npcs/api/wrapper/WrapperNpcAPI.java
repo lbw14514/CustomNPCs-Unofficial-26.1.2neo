@@ -59,11 +59,24 @@ public class WrapperNpcAPI extends NpcAPI {
 
    public static final LRUHashMap<ResourceKey<Level>, WorldWrapper> worldCache = new LRUHashMap<>(300);
    public static final IEventBus EVENT_BUS = BusBuilder.builder().build();
-   private final List<Level> levels = Lists.newArrayList();
+   private static final List<Level> levels = Lists.newArrayList();
 
    public static void clearCache() {
       worldCache.clear();
       BlockWrapper.clearCache();
+      levels.clear();
+   }
+
+   private static void refreshLevels() {
+      if (CustomNpcs.Server == null) {
+         Player player = CustomNpcs.proxy.getPlayer();
+         Level current = player == null ? null : player.level();
+         levels.removeIf(level -> level != current);
+         if (current != null && !levels.contains(current)) { levels.add(current); }
+      }
+      else if (levels.isEmpty()) {
+         for (Level level : CustomNpcs.Server.getAllLevels()) { levels.add(level); }
+      }
    }
 
    public static void resetScriptControllerData(CompoundTag compound) {
@@ -145,13 +158,7 @@ public class WrapperNpcAPI extends NpcAPI {
 
    @Override
    public IWorld getIWorld(DimensionType dimensionTypeMC) {
-      if (CustomNpcs.Server == null) {
-         Player player = CustomNpcs.proxy.getPlayer();
-         if (player != null && !levels.contains(player.level())) { levels.add(player.level()); }
-      }
-      else if (levels.isEmpty()) {
-         for (Level level : CustomNpcs.Server.getAllLevels()) { levels.add(level); }
-      }
+      refreshLevels();
       for (Level level : levels) {
          if (level.dimensionType() == dimensionTypeMC) { return getIWorld(level); }
       }
@@ -160,13 +167,7 @@ public class WrapperNpcAPI extends NpcAPI {
 
    @Override
    public IWorld getIWorld(String dimensionName) {
-      if (CustomNpcs.Server == null) {
-         Player player = CustomNpcs.proxy.getPlayer();
-         if (player != null && !levels.contains(player.level())) { levels.add(player.level()); }
-      }
-      else if (levels.isEmpty()) {
-         for (Level level : CustomNpcs.Server.getAllLevels()) { levels.add(level); }
-      }
+      refreshLevels();
       Identifier loc = Identifier.tryParse(dimensionName);
       for (Level level : levels) {
          if (level.dimension().identifier().equals(loc)) { return getIWorld(level); }
@@ -175,13 +176,7 @@ public class WrapperNpcAPI extends NpcAPI {
    }
 
    public IWorld getIWorld(int dimensionID) {
-      if (CustomNpcs.Server == null) {
-         Player player = CustomNpcs.proxy.getPlayer();
-         if (player != null && !levels.contains(player.level())) { levels.add(player.level()); }
-      }
-      else if (levels.isEmpty()) {
-         for (Level level : CustomNpcs.Server.getAllLevels()) { levels.add(level); }
-      }
+      refreshLevels();
       ResourceKey<Level> resourceKey = switch (dimensionID) {
          case -1 -> Level.NETHER;
          case 0 -> Level.OVERWORLD;
@@ -233,18 +228,10 @@ public class WrapperNpcAPI extends NpcAPI {
    @Override
    public IWorld[] getIWorlds() {
       checkLevel();
-      IWorld[] worlds;
-      if (CustomNpcs.Server == null) {
-         worlds = new IWorld[levels.size()];
-      } else {
-         if (levels.isEmpty()) {
-            for (Level level : CustomNpcs.Server.getAllLevels()) { levels.add(level); }
-         }
-         int i = 0;
-         worlds = new IWorld[levels.size()];
-         for (Level level : levels) { worlds[i++] = getIWorld(level); }
-      }
-      return worlds;
+      refreshLevels();
+      List<IWorld> worlds = new ArrayList<>();
+      for (Level level : levels) { worlds.add(getIWorld(level)); }
+      return worlds.toArray(new IWorld[0]);
    }
 
    @Override

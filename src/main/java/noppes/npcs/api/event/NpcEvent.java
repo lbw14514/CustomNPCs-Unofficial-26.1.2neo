@@ -142,7 +142,7 @@ public class NpcEvent extends CustomNPCsEvent {
             double damage = combatHandler.aggressors.get(e);
             damageMap.put(API.getIEntity(e), damage);
             totalDamage += damage;
-            if (e instanceof Player) { totalDamageOnlyPlayers = damage; }
+            if (e instanceof Player) { totalDamageOnlyPlayers += damage; }
          }
       }
 

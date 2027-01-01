@@ -4,6 +4,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
 import noppes.npcs.CustomNpcs;
@@ -81,6 +82,15 @@ public class SPacketTraderMarketSell extends PacketServerBasic {
         DealMarkup dm = MarcetController.getInstance().getBuyData(marcet, deal, data.game.getMarcetLevel(marcet.getId()), count);
         Entity entity = player.level().getEntity(npcID);
         if (entity instanceof EntityNPCInterface npcIn) { npc = npcIn; }
+        boolean creative = player.isCreative();
+        Map<ItemStack, Integer> playerItems = new LinkedHashMap<>();
+        playerItems.put(dm.main, dm.count);
+        // 先校验玩家物品与市场条件 全部通过后再改玩家背包和市场账本
+        if (!creative && !Util.instance.canRemoveItems(player.getInventory().getNonEquipmentItems(), playerItems, dm.ignoreDamage, dm.ignoreNBT)) {
+            if (npc != null) { EventHooks.onNPCRole(npc, new RoleEvent.TradeFailedEvent(player, npc.wrappedNPC, dm.main, dm.sellItems)); }
+            Packets.send(player, new PacketUpdateMarcetGui());
+            return;
+        }
         if (marcet.isLimited) {
             boolean notSell = marcet.money < dm.sellMoney;
             if (!notSell && !dm.sellItems.isEmpty() &&
@@ -91,41 +101,58 @@ public class SPacketTraderMarketSell extends PacketServerBasic {
                 player.sendSystemMessage(Component.translatable("marcet.message.not.deal"));
                 return;
             }
+        }
+        if (!creative && !Util.instance.removeItem(player, dm.main, dm.count, dm.ignoreDamage, dm.ignoreNBT)) {
+            if (npc != null) { EventHooks.onNPCRole(npc, new RoleEvent.TradeFailedEvent(player, npc.wrappedNPC, dm.main, dm.sellItems)); }
+            Packets.send(player, new PacketUpdateMarcetGui());
+            return;
+        }
+        if (marcet.isLimited) {
             marcet.money -= dm.sellMoney;
             Map<ItemStack, Integer> mainItem = new LinkedHashMap<>();
             mainItem.put(dm.main, dm.count);
             marcet.addInventoryItems(mainItem);
             marcet.removeInventoryItems(dm.sellItems);
         }
-        if (player.isCreative() || Util.instance.removeItem(player, dm.main, dm.ignoreDamage, dm.ignoreNBT)) {
-            // Add Items
-            if (!dm.sellItems.isEmpty()) {
-                boolean change = false;
-                for (ItemStack st : dm.sellItems.keySet()) {
-                    int c = dm.sellItems.get(st);
-                    while (c > 0) {
-                        ItemStack stc = st.copy();
-                        stc.setCount(Math.min(c, st.getMaxStackSize()));
-                        c -= st.getMaxStackSize();
-                        if (player.getInventory().add(stc)) { change = true; }
+        // Add Items
+        if (!dm.sellItems.isEmpty()) {
+            boolean change = false;
+            for (ItemStack st : dm.sellItems.keySet()) {
+                int c = dm.sellItems.get(st);
+                while (c > 0) {
+                    ItemStack stc = st.copy();
+                    stc.setCount(Math.min(c, st.getMaxStackSize()));
+                    c -= st.getMaxStackSize();
+                    int before = stc.getCount();
+                    boolean added = player.getInventory().add(stc);
+                    if (added || stc.getCount() < before) { change = true; }
+                    // 背包满时剩余物品掉落到玩家附近 不吞物品
+                    if (!stc.isEmpty()) {
+                        dropItem(stc);
+                        change = true;
                     }
                 }
-                if (change) {
-                    NoppesUtilServer.playSound(player, SoundEvents.ITEM_PICKUP, 0.2f, ((player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.7f + 1.0f) * 2.0f);
-                    Util.instance.updatePlayerInventory(player);
-                }
             }
-            // Add Money
-            if (dm.sellMoney > 0) { data.game.addMoney(dm.sellMoney); }
-            if (deal.getMaxCount() != 0) { deal.setAmount(deal.getAmount() + dm.count); }
-            if (CustomNpcs.SendMarcetInfo) { player.sendSystemMessage(Component.translatable("mes.market.sell", dm.main.getDisplayName() + " x" + dm.count)); }
-            data.game.addMarkupXP(marcet.getId(), count);
-            if (npc != null) { EventHooks.onNPCRole(npc, new RoleEvent.TraderEvent(player, npc.wrappedNPC, dm.main, dm.sellItems)); }
-            marcet.detectAndSendChanges();
+            if (change) {
+                NoppesUtilServer.playSound(player, SoundEvents.ITEM_PICKUP, 0.2f, ((player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.7f + 1.0f) * 2.0f);
+                Util.instance.updatePlayerInventory(player);
+            }
         }
-        else if (npc != null) { EventHooks.onNPCRole(npc, new RoleEvent.TradeFailedEvent(player, npc.wrappedNPC, dm.main, dm.sellItems)); }
+        // Add Money
+        if (dm.sellMoney > 0) { data.game.addMoney(dm.sellMoney); }
+        if (deal.getMaxCount() != 0) { deal.setAmount(deal.getAmount() + dm.count); }
+        if (CustomNpcs.SendMarcetInfo) { player.sendSystemMessage(Component.translatable("mes.market.sell", dm.main.getDisplayName() + " x" + dm.count)); }
+        data.game.addMarkupXP(marcet.getId(), count);
+        if (npc != null) { EventHooks.onNPCRole(npc, new RoleEvent.TraderEvent(player, npc.wrappedNPC, dm.main, dm.sellItems)); }
+        marcet.detectAndSendChanges();
         Packets.send(player, new PacketUpdateMarcetGui());
         CustomNpcs.debugData.end("Packets");
+    }
+
+    private void dropItem(ItemStack stack) {
+        ItemEntity ie = new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), stack);
+        ie.setPickUpDelay(2);
+        player.level().addFreshEntity(ie);
     }
 
 }

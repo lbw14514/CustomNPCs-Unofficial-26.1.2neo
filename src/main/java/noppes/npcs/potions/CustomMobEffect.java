@@ -8,13 +8,18 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
+import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import noppes.npcs.CustomNpcs;
 import noppes.npcs.EventHooks;
 import noppes.npcs.api.ICustomElement;
 import noppes.npcs.api.INbt;
@@ -27,11 +32,19 @@ import noppes.npcs.util.ValueUtil;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
 // MobEffects; OLD: PotionType
+@EventBusSubscriber(modid = CustomNpcs.MODID)
 public class CustomMobEffect extends MobEffect implements ICustomElement {
+
+    private static final ThreadLocal<Map<LivingEntity, Set<MobEffect>>> END_DISPATCHING =
+            ThreadLocal.withInitial(() -> new IdentityHashMap<>());
 
     protected final @Nonnull CompoundTag nbtData;
     protected final @Nonnull ItemStack cureItem;
@@ -96,8 +109,46 @@ public class CustomMobEffect extends MobEffect implements ICustomElement {
 
     @Override
     public void removeAttributeModifiers(@Nonnull AttributeMap attributeMapIn) {
+        // 26.1 该钩子不再带实体与等级 EndEffect 改由事件与 onMobRemoved 派发
         super.removeAttributeModifiers(attributeMapIn);
-        // 2026-12-19 26.1 不再传实体与等级 EndEffect 事件暂时无法在这里按旧参数触发
+    }
+
+    @Override
+    public void onMobRemoved(@Nonnull net.minecraft.server.level.ServerLevel level, @Nonnull LivingEntity mob, int amplifier, @Nonnull Entity.RemovalReason reason) {
+        super.onMobRemoved(level, mob, amplifier, reason);
+        dispatchEndEffect(mob, this, amplifier);
+    }
+
+    @SubscribeEvent
+    public static void onEffectExpired(MobEffectEvent.Expired event) {
+        MobEffectInstance instance = event.getEffectInstance();
+        if (instance != null && instance.getEffect().value() instanceof CustomMobEffect effect) {
+            dispatchEndEffect(event.getEntity(), effect, instance.getAmplifier());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEffectRemoved(MobEffectEvent.Remove event) {
+        MobEffectInstance instance = event.getEffectInstance();
+        if (instance != null && event.getEffect().value() instanceof CustomMobEffect effect) {
+            dispatchEndEffect(event.getEntity(), effect, instance.getAmplifier());
+        }
+    }
+
+    private static void dispatchEndEffect(LivingEntity entity, CustomMobEffect effect, int amplifier) {
+        if (entity == null) { return; }
+        Map<LivingEntity, Set<MobEffect>> pending = END_DISPATCHING.get();
+        Set<MobEffect> effects = pending.computeIfAbsent(entity, e -> Collections.newSetFromMap(new IdentityHashMap<MobEffect, Boolean>()));
+        // 脚本在 endEffect 里再次移除同一效果时不重复派发
+        if (!effects.add(effect)) { return; }
+        try {
+            EventHooks.onCustomPotionEvent(new CustomPotionEvent.EndEffect(effect, entity, amplifier), EnumScriptType.POTION_END);
+        }
+        finally {
+            effects.remove(effect);
+            if (effects.isEmpty()) { pending.remove(entity); }
+            if (pending.isEmpty()) { END_DISPATCHING.remove(); }
+        }
     }
 
     @Override

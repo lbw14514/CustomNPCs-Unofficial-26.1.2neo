@@ -25,12 +25,17 @@ public class ResourceDownloader {
       if (!active.contains(resource.location)) {
          active.add(resource.location);
          networkExecutor.execute(() -> {
-            if (tickTaskBalance.addAndGet(-1) >= 0) {
-               resource.httpDownloadTextureFromServerAndUpload();
-               Minecraft.getInstance().submit(() -> {
-                  try { resource.load(Minecraft.getInstance().getResourceManager()); }
-                  catch (IOException ignored) {  }
-               });
+            try {
+               if (tickTaskBalance.addAndGet(-1) >= 0) {
+                  resource.httpDownloadTextureFromServerAndUpload();
+                  Minecraft.getInstance().submit(() -> {
+                     try { resource.load(Minecraft.getInstance().getResourceManager()); }
+                     catch (IOException ignored) {  }
+                  });
+               }
+            }
+            finally {
+               // 跳过或失败也必须释放占位 否则该资源永远卡在下载中
                active.remove(resource.location);
             }
          });

@@ -26,7 +26,10 @@ public class SPacketCustomGuiParts extends PacketServerBasic {
 
    @Override
    public List<PermissionNode<Boolean>> getPermission() {
-      if (player.containerMenu instanceof ContainerCustomGui container) { return Collections.singletonList(container.activeGui.getPermission()); }
+      if (player.containerMenu instanceof ContainerCustomGui container) {
+         PermissionNode<Boolean> permission = container.activeGui.getPermission();
+         return permission == null ? null : Collections.singletonList(permission);
+      }
       return null;
    }
 

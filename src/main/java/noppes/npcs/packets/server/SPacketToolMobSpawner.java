@@ -91,7 +91,9 @@ public class SPacketToolMobSpawner extends PacketServerBasic {
       }
       else {
          compound = clone;
-         nbtData.putString("Name", compound.getStringOr("Name", ""));
+         if (compound != null) {
+            nbtData.putString("Name", compound.getStringOr("Name", ""));
+         }
          nbtData.putBoolean("isServerClone", false);
       }
       if (compound != null && !compound.isEmpty()) {

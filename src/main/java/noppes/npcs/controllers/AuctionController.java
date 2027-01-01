@@ -22,6 +22,7 @@ import noppes.npcs.controllers.data.*;
 import noppes.npcs.packets.Packets;
 import noppes.npcs.packets.client.PacketAuctionHouseAddLots;
 import noppes.npcs.packets.client.PacketAuctionHouseSet;
+import noppes.npcs.packets.client.PacketAuctionLotRemoved;
 import noppes.npcs.packets.client.PacketAuctionLotUpdate;
 import noppes.npcs.packets.client.PacketGuiUpdate;
 import noppes.npcs.shared.common.util.LogWriter;
@@ -68,9 +69,9 @@ public class AuctionController implements IAuctionHandler {
                 player.closeContainer();
                 Packets.send(player, new PacketAuctionHouseSet(auction.getId(), new CompoundTag()));
             }
+            auction.getPlayers().clear();
             auctionHouses.remove(auction.getId());
             Util.instance.removeFile(new File(filePath, auction.getId() + ".dat"));
-            updateToAll(auctionId, auction);
         }
     }
 
@@ -155,7 +156,7 @@ public class AuctionController implements IAuctionHandler {
         int currentBid = lot.getCurrentBidPrice();
         int nextBid = auction.calculateNextBid(currentBid);
         // Check currency type
-        if (player.isCreative() && (lot.getCurrencyType() ? gameData.getMoney() : gameData.getDonat()) < nextBid) {
+        if (!player.isCreative() && (lot.getCurrencyType() ? gameData.getMoney() : gameData.getDonat()) < nextBid) {
             player.sendSystemMessage(Component.translatable("hover.operation.not.money"));
             return;
         }
@@ -203,25 +204,33 @@ public class AuctionController implements IAuctionHandler {
         }
         PlayerGameData gameData = PlayerData.get(player).game;
         long buyoutPrice = lot.getBuyoutPrice();
+        boolean money = lot.getCurrencyType();
         // Check currency
-        if (!alreadyPaidFor && !player.isCreative()) {
-            if ((lot.getCurrencyType() ? gameData.getMoney() : gameData.getDonat()) < buyoutPrice) {
-                player.sendSystemMessage(Component.translatable("hover.operation.not.money"));
-                return;
+        if (!alreadyPaidFor) {
+            if (!player.isCreative()) {
+                if ((money ? gameData.getMoney() : gameData.getDonat()) < buyoutPrice) {
+                    player.sendSystemMessage(Component.translatable("hover.operation.not.money"));
+                    return;
+                }
+                if (money) { gameData.addMoney(-buyoutPrice); } else { gameData.addDonat(-buyoutPrice); }
             }
-            if (lot.getCurrencyType()) { gameData.addMoney(-buyoutPrice); } else { gameData.addDonat(-buyoutPrice); }
+            // Refund previous bidder (buyer may be the current highest bidder themselves)
+            if (lot.getCurrentBidderName() != null && !lot.getCurrentBidderName().isEmpty()) {
+                sendBidOutBideLot(auction.getName(), lot.getCurrentBidderName(), lot);
+            }
         }
-        // Refund previous bidder
-        if (lot.getCurrentBidderName() != null && !lot.getCurrentBidderName().isEmpty()) {
-            sendItemToPlayerByName(auction.getName(), lot.getCurrentBidderName(), null,
-                    Component.translatable("auction.lot.buyout", lot.getOwnerName(), lot.getItem().getDisplayName()));
+        else if (!player.isCreative() && lot.getCurrentBidPrice() > buyoutPrice) {
+            // bid 已按 nextBid 扣款 一口价只收 buyoutPrice 多出的部分退回买家
+            long excess = (long) lot.getCurrentBidPrice() - buyoutPrice;
+            if (money) { gameData.addMoney(excess); } else { gameData.addDonat(excess); }
         }
+        // Pay seller
+        addCurrencyToPlayer(lot.getOwnerName(), money, buyoutPrice);
         // Send item to buyer via mail
-        sendItemToPlayerByName(auction.getName(), lot.getCurrentBidderName(), lot.getItem().getMCItemStack().copy(),
+        sendItemToPlayerByName(auction.getName(), player.getName().getString(), lot.getItem().getMCItemStack().copy(),
                 Component.translatable("auction.lot.buyout", lot.getOwnerName(), lot.getItem().getDisplayName()));
         // Remove lot
         auction.removeLot(lotId);
-        updateToAll(lot.getCreationDate(), auction, lot);
         save(auctionId);
     }
 
@@ -246,17 +255,19 @@ public class AuctionController implements IAuctionHandler {
         if (type != 0 && (type == 1) == lotIn.getCurrencyType()) { return; }
         // Check forbidden items
         if (auction.isForbiddenItem(stack)) { return; }
+        if (count <= 0) { return; }
         // pay
         if (!player.isCreative()) {
-            // remove items
+            // Check items and commission before removing anything
+            int removeCount = stack.getCount() * count;
+            if (removeCount <= 0) { return; }
             int countMaxStacks = Util.instance.inventoryItemCount(player, stack, null, false, false);
-            if (countMaxStacks < stack.getCount() * count) { return; }
-            Util.instance.removeItem(player, stack, stack.getCount() * count, false, false);
-
-            // Check currency <- commission
+            if (countMaxStacks < removeCount) { return; }
             PlayerGameData gameData = PlayerData.get(player).game;
             int commission = auction.calculateCommission(lotIn.getBuyoutPrice(), lotIn.getDuration()) * count;
             if ((lotIn.getCurrencyType() ? gameData.getMoney() : gameData.getDonat()) < commission) { return; } // Not money for commission
+            // remove items
+            Util.instance.removeItem(player, stack, removeCount, false, false);
             if (lotIn.getCurrencyType()) { gameData.addMoney(-commission); } else { gameData.addDonat(-commission); }
         }
         // Statistics
@@ -270,7 +281,7 @@ public class AuctionController implements IAuctionHandler {
             lot.load(nbtLot);
             lot.setCreationDate(time);
             // Notify listeners
-            updateToAll(lot.getCreationDate(), auction, lot);
+            addLotToAll(auction, lot);
             count--;
         }
         save(auctionId);
@@ -287,14 +298,16 @@ public class AuctionController implements IAuctionHandler {
     }
 
     private void sendBidOutBideLot(@Nonnull String houseName, @Nonnull String playerName, @Nonnull AuctionLot lot) {
-        PlayerMail mail = new PlayerMail();
-        mail.setSender(Util.instance.getOldFormattedText(Component.translatable("auction.house",
-                Util.instance.getOldFormattedText(Component.translatable(houseName)))));
-        mail.setSubject(playerName);
-        mail.setText(Util.instance.getOldFormattedText(Component.translatable("auction.house", lot.getItem().getDisplayName())));
-        if (lot.getCurrencyType()) { mail.money = lot.getCurrentBidPrice(); }
-        else { mail.donat = lot.getCurrentBidPrice(); }
-        PlayerDataController.instance.addPlayerMessage(null, playerName, mail);
+        // 邮件里的捐赠币无法在邮件界面领取 改为直接退回账户
+        addCurrencyToPlayer(playerName, lot.getCurrencyType(), lot.getCurrentBidPrice());
+    }
+
+    public void addCurrencyToPlayer(@Nonnull String playerName, boolean money, long amount) {
+        if (amount <= 0 || playerName.isEmpty()) { return; }
+        PlayerData data = PlayerDataController.instance.getDataFromUsername(null, playerName);
+        if (data == null) { return; }
+        if (money) { data.game.addMoney(amount); } else { data.game.addDonat(amount); }
+        data.save(false);
     }
 
     public void updateToAll(int auctionId, @Nonnull AuctionHouse auction) {
@@ -331,7 +344,20 @@ public class AuctionController implements IAuctionHandler {
         if (Util.instance.getSide().isDedicatedServer()) {
             CompoundTag compound = lot == null ? new CompoundTag() : lot.save();
             for (ServerPlayer player : auction.getPlayers()) {
-                Packets.send(player, new PacketAuctionLotUpdate(auction.getId(), lotId, compound));
+                if (lot == null) { Packets.send(player, new PacketAuctionLotRemoved(auction.getId(), lotId)); }
+                else { Packets.send(player, new PacketAuctionLotUpdate(auction.getId(), lotId, compound)); }
+            }
+        }
+    }
+
+    private void addLotToAll(@Nonnull AuctionHouse auction, @Nonnull AuctionLot lot) {
+        if (Util.instance.getSide().isDedicatedServer()) {
+            CompoundTag lotCompound = new CompoundTag();
+            ListTag list = new ListTag();
+            list.add(lot.save());
+            lotCompound.put("Lots", list);
+            for (ServerPlayer player : auction.getPlayers()) {
+                Packets.send(player, new PacketAuctionHouseAddLots(auction.getId(), lotCompound));
             }
         }
     }
@@ -387,6 +413,7 @@ public class AuctionController implements IAuctionHandler {
                 stat.put("Key", StackNbt.save(entry.getKey()));
                 stat.putDouble("Count", entry.getValue()[0]);
                 stat.putDouble("Cost", entry.getValue()[1]);
+                list.add(stat);
             }
             nbt.put("Statistics", list);
             NbtIo.writeCompressed(nbt, new File(saveDir, "statistics.dat").toPath());

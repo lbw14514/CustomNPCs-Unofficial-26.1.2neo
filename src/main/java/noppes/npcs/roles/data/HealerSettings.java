@@ -84,7 +84,7 @@ public class HealerSettings implements IHealerEffect {
         if (timeIn < 0 || timeIn > 72000) {
             throw new CustomNPCsException("Time must be between 0 and 72000");
         }
-        speed = timeIn;
+        time = timeIn;
     }
 
     @Override
@@ -122,7 +122,7 @@ public class HealerSettings implements IHealerEffect {
     public void setPossibleOnMobs(boolean bo) { possibleOnMobs = bo; }
 
     @Override
-    public boolean isMassive() { return possibleOnMobs; }
+    public boolean isMassive() { return isMassive; }
 
     @Override
     public void setIsMassive(boolean bo) { isMassive = bo; }

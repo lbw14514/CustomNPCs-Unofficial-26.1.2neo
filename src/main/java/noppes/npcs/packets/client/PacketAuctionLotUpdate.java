@@ -47,19 +47,19 @@ public class PacketAuctionLotUpdate extends PacketBasic {
         if (auction != null) {
             GuiNpcAuction gui = null;
             if (Minecraft.getInstance().screen instanceof GuiNpcAuction) { gui = (GuiNpcAuction) Minecraft.getInstance().screen; }
-            if (!compound.contains("CreationDate")) { return; }
-            long lotId = compound.getLongOr("CreationDate", 0L);
-            AuctionLot existingLot = (AuctionLot) auction.getLot(lotId);
-            if (existingLot == null) {
-                // New lot - create and add
-                AuctionLot lot = new AuctionLot(0);
-                lot.load(compound);
-                auction.addLot(lot);
+            boolean removal = compound == null || compound.isEmpty() || !compound.contains("CreationDate");
+            long targetId = removal ? lotId : compound.getLongOr("CreationDate", lotId);
+            if (removal) {
+                if (auction.getLot(targetId) != null) { auction.removeLot(targetId); }
+                if (gui != null) { gui.updateLot(targetId); }
             } else {
-                // Existing lot - update in place
-                existingLot.load(compound);
+                AuctionLot existingLot = (AuctionLot) auction.getLot(targetId);
+                if (existingLot != null) {
+                    // 只更新已有拍品 新拍品走 PacketAuctionHouseAddLots 避免已移除拍品被复活
+                    existingLot.load(compound);
+                    if (gui != null) { gui.updateLot(targetId); }
+                }
             }
-            if (gui != null) { gui.updateLot(lotId); }
         }
         CustomNpcs.debugData.end("Packets");
     }

@@ -155,11 +155,12 @@ public class JobFarmer extends JobInterface implements MassBlockController.IMass
       for (BlockData data : list) {
          BlockEntity tile = npc != null ? npc.level().getBlockEntity(data.pos) : null;
          Block b = data.state.getBlock();
+         // 箱子本身是容器方块 放在容器过滤外才能被记录
+         if (b instanceof ChestBlock) {
+            if (npc != null && (chest == null || npc.distanceToSqr(chest.getCenter()) > npc.distanceToSqr(data.pos.getCenter()))) { chest = data.pos; }
+         }
          if (!(tile instanceof RandomizableContainerBlockEntity)) {
             if ((b instanceof CropBlock || b instanceof StemBlock) && !trackedBlocks.contains(data.pos)) { trackedBlocks.add(data.pos); }
-            if (b instanceof ChestBlock) {
-               if (chest != null && npc != null && npc.distanceToSqr(chest.getCenter()) > npc.distanceToSqr(data.pos.getCenter())) { chest = data.pos; }
-            }
          }
       }
       waitingForBlocks = false;

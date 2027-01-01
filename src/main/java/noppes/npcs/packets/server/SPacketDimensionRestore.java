@@ -6,10 +6,13 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
+import noppes.npcs.CustomItems;
 import noppes.npcs.CustomNpcs;
+import noppes.npcs.CustomNpcsPermissions;
 import noppes.npcs.controllers.DimensionController;
 import noppes.npcs.shared.common.PacketServerBasic;
 
+import java.util.Collections;
 import java.util.List;
 
 public class SPacketDimensionRestore extends PacketServerBasic {
@@ -20,13 +23,13 @@ public class SPacketDimensionRestore extends PacketServerBasic {
     public SPacketDimensionRestore(ResourceKey<Level> dimensionIn) { dimension = dimensionIn; }
 
     @Override
-    public boolean toolAllowed(ItemStack item) { return true; }
+    public boolean toolAllowed(ItemStack item) { return item.getItem() == CustomItems.teleporter; }
 
     @Override
     public boolean requiresNpc() { return false; }
 
     @Override
-    public List<PermissionNode<Boolean>> getPermission() { return null; }
+    public List<PermissionNode<Boolean>> getPermission() { return Collections.singletonList(CustomNpcsPermissions.TOOL_TELEPORTER); }
 
     public static void encode(SPacketDimensionRestore msg, FriendlyByteBuf buf) { buf.writeResourceKey(msg.dimension); }
 

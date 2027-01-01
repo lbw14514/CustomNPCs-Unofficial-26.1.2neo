@@ -14,7 +14,8 @@ public class MarkovRoman extends MarkovGenerator {
    }
 
    public String feminize(String element, boolean flag) {
-      if (element.endsWith("us") || element.endsWith("o")) { return element.substring(0, element.length() - 2) + "a"; }
+      if (element.endsWith("us")) { return element.substring(0, element.length() - 2) + "a"; }
+      if (element.endsWith("o")) { return element.substring(0, element.length() - 1) + "a"; }
       return element;
    }
 

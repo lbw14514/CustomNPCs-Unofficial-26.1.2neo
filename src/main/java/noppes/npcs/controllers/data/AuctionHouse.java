@@ -160,7 +160,7 @@ public class AuctionHouse implements IAuction {
     public void removeLot(long lotId) {
         AuctionLot lot = lots.remove(lotId);
         if (lot != null) {
-            AuctionController.getInstance().updateToAll(lot.getCreationDate(), this, lot);
+            AuctionController.getInstance().updateToAll(lot.getCreationDate(), this, null);
         }
     }
 
@@ -315,6 +315,7 @@ public class AuctionHouse implements IAuction {
         if (lot.getCurrentBidderName() != null && !lot.getCurrentBidderName().isEmpty()) {
             AuctionController.getInstance().sendItemToPlayerByName(name, lot.getCurrentBidderName(), stack.copy(),
                     Component.translatable("auction.lot.buyout", lot.getOwnerName(), stack.getDisplayName()));
+            AuctionController.getInstance().addCurrencyToPlayer(lot.getOwnerName(), lot.getCurrencyType(), lot.getCurrentBidPrice());
         }
         else {
             AuctionController.getInstance().sendItemToPlayerByName(name, lot.getOwnerName(), stack.copy(),

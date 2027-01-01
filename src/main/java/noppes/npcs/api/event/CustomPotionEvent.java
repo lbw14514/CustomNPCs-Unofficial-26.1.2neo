@@ -27,7 +27,7 @@ public class CustomPotionEvent extends CustomNPCsEvent {
                             LivingEntity entityIn, int amplifierIn, double healthIn) {
             super(potion);
             source = sourceIn != null ? API.getIEntity(sourceIn) : null;
-            indirectSource = indirectSource != null ? API.getIEntity(indirectSourceIn) : null;
+            indirectSource = indirectSourceIn != null ? API.getIEntity(indirectSourceIn) : null;
             entity = entityIn != null ? API.getIEntity(entityIn) : null;
             amplifier = amplifierIn;
             health = healthIn;

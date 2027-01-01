@@ -61,11 +61,17 @@ public class SPacketFollowerExtend extends PacketServerBasic {
 
    public static void followerBuy(RoleFollower role, int pos, ServerPlayer player, EntityNPCInterface npc) {
       if (pos < 0 || pos > 3 || !role.rates.containsKey(pos)) { return; }
+      // 先触发事件 取消或天数为0时不能先扣钱扣物品 否则没有退款路径
+      int days = role.rates.get(pos);
+      RoleEvent.FollowerHireEvent event = new RoleEvent.FollowerHireEvent(player, npc.wrappedNPC, days);
+      if (EventHooks.onNPCRole(npc, event) || event.days <= 0) { return; }
       if (pos == 3) {
          if (!player.isCreative()) {
             PlayerData data = PlayerData.get(player);
             if ((role.rentalIsDonat ? data.game.getDonat() : data.game.getMoney()) < role.rentalMoney) { return; }
-            data.game.addMoney(role.rentalMoney * -1);
+            // 捐赠点与金币是两个独立余额 扣款必须跟校验走同一分支
+            if (role.rentalIsDonat) { data.game.addDonat(-role.rentalMoney); }
+            else { data.game.addMoney(-role.rentalMoney); }
          }
       }
       else {
@@ -80,12 +86,9 @@ public class SPacketFollowerExtend extends PacketServerBasic {
             Util.instance.removeItem(player, currency, false, false);
          }
       }
-      int days = role.rates.get(pos);
-      RoleEvent.FollowerHireEvent event = new RoleEvent.FollowerHireEvent(player, npc.wrappedNPC, days);
-      if (EventHooks.onNPCRole(npc, event) || event.days == 0) { return; }
-      npc.say(player, new Line(NoppesStringUtils.formatText(role.dialogHire.replace("{days}", days + ""), player, npc)));
+      npc.say(player, new Line(NoppesStringUtils.formatText(role.dialogHire.replace("{days}", event.days + ""), player, npc)));
       role.setOwner(player);
-      role.addDays(days);
+      role.addDays(event.days);
    }
 
 }

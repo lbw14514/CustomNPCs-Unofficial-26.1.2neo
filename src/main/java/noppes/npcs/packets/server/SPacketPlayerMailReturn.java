@@ -46,19 +46,22 @@ public class SPacketPlayerMailReturn extends PacketServerBasic {
         PlayerData data = PlayerData.get(player);
         PlayerMail mail = data.mailData.get(id);
         if (mail != null) {
-            PlayerData plData = PlayerDataController.instance.getDataFromUsername(player.level().getServer(), mail.sender);
+            // 7-06 先按原寄件人移出收件人邮箱 再改副本退回寄件人
+            String originalSender = mail.sender;
+            data.mailData.playerMails.removeIf(m -> m.timeWhenReceived == id && m.sender.equals(originalSender));
+            PlayerData plData = PlayerDataController.instance.getDataFromUsername(player.level().getServer(), originalSender);
             if (plData == null) {
-                if (!mail.sender.isEmpty()) { player.sendSystemMessage(Component.translatable("mailbox.error.return.player", mail.sender)); }
+                if (!originalSender.isEmpty()) { player.sendSystemMessage(Component.translatable("mailbox.error.return.player", originalSender)); }
             }
             else {
-                mail.sender += Util.instance.getOldFormattedText(Component.translatable("mailbox.returned"));
-                mail.returned = true;
-                mail.ransom = 0;
-                mail.beenRead = false;
-                plData.mailData.addMail(mail);
+                PlayerMail returned = mail.copy();
+                returned.sender = originalSender + Util.instance.getOldFormattedText(Component.translatable("mailbox.returned"));
+                returned.returned = true;
+                returned.ransom = 0;
+                returned.beenRead = false;
+                plData.mailData.addMail(returned);
                 plData.save(false);
             }
-            data.mailData.playerMails.removeIf(m -> m.timeWhenReceived == id && m.sender.equals(mail.sender));
             CompoundTag compound = data.mailData.save(new CompoundTag());
             Packets.send(player, new PacketSyncUpdate(0, 12, compound));
             Packets.send(player, new PacketGuiData(compound));

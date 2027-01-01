@@ -38,8 +38,11 @@ public class PacketNpcVisibleTrue extends PacketBasic {
    }
 
    public static PacketNpcVisibleTrue decode(FriendlyByteBuf buf) {
-      ClientboundAddEntityPacket pkt = buf instanceof RegistryFriendlyByteBuf regBuf ? ClientboundAddEntityPacket.STREAM_CODEC.decode(regBuf) : null;
-      return new PacketNpcVisibleTrue(buf.readInt(), pkt);
+      // 先读 id 与 encode 写入顺序对齐 否则从 id 字节开始解码会错位
+      int id = buf.readInt();
+      // pkt 为空时 encode 不写包体 无剩余字节就不解码
+      ClientboundAddEntityPacket pkt = buf instanceof RegistryFriendlyByteBuf regBuf && buf.isReadable() ? ClientboundAddEntityPacket.STREAM_CODEC.decode(regBuf) : null;
+      return new PacketNpcVisibleTrue(id, pkt);
    }
 
    @Override

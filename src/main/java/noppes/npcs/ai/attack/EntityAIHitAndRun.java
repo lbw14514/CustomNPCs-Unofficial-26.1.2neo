@@ -10,8 +10,6 @@ import noppes.npcs.CustomNpcs;
 import noppes.npcs.api.util.IRayTraceVec;
 import noppes.npcs.util.Util;
 
-import java.util.Objects;
-
 public class EntityAIHitAndRun extends EntityAICustom {
 
 	private int[] runPos;
@@ -29,10 +27,11 @@ public class EntityAIHitAndRun extends EntityAICustom {
 			if (inMove) {
 				if (runPos == null) { clearTarget(); }
 				else {
-					Node point = Objects.requireNonNull(npc.getNavigation().getPath()).getEndNode();
-					if (point == null || point.x < runPos[0] - 2 && point.x > runPos[0] + 2
-							|| point.y < runPos[1] - 2 && point.y > runPos[1] + 2
-							|| point.z < runPos[2] - 2 && point.z > runPos[2] + 2) {
+					Path navPath = npc.getNavigation().getPath();
+					Node point = navPath == null ? null : navPath.getEndNode();
+					if (point == null || Math.abs(point.x - runPos[0]) > 2
+							|| Math.abs(point.y - runPos[1]) > 2
+							|| Math.abs(point.z - runPos[2]) > 2) {
 						clearTarget();
 					}
 				}
@@ -52,7 +51,14 @@ public class EntityAIHitAndRun extends EntityAICustom {
 			if (!isRanged || distance < tacticalRange) {
 				pos = Util.instance.getPosition(target.getX(), target.getY(), target.getZ(), target.getYRot() + 180.0f, target.getXRot(), tacticalRange);
 				Path path = npc.getNavigation().createPath(pos.getX(), pos.getY(), pos.getZ(), 1);
-				if (path == null) { vec = DefaultRandomPos.getPos(npc, tacticalRange, 2); }
+				if (path != null) {
+					Node node = path.getEndNode();
+					if (node != null && (npc.blockPosition().getX() != node.x
+							|| npc.blockPosition().getY() != node.y
+							|| npc.blockPosition().getZ() != node.z)) {
+						vec = new Vec3(node.x, node.y, node.z);
+					}
+				}
 			}
 			if (vec == null) {
 				double dist = 0.0d;

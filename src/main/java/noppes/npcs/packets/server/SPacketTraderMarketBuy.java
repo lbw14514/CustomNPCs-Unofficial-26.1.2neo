@@ -88,6 +88,15 @@ public class SPacketTraderMarketBuy extends PacketServerBasic {
                 dm.buyMoney > data.game.getMoney() || // has money
                 dm.buyDonat > data.game.getDonat() || // has donal
                 !Util.instance.canRemoveItems(player.getInventory().getNonEquipmentItems(), dm.buyItems, dm.ignoreDamage, dm.ignoreNBT); // has items
+        npc = null;
+        Entity entity = player.level().getEntity(npcID);
+        if (entity instanceof EntityNPCInterface npcIn) { npc = npcIn; }
+        // 先校验玩家付款条件 再改市场库存与资金 失败 return 时市场无副作用
+        if (!player.isCreative() && notGiveItem) {
+            if (npc != null) { EventHooks.onNPCRole(npc, new RoleEvent.TradeFailedEvent(player, npc.wrappedNPC, dm.main, dm.buyItems)); }
+            Packets.send(player, new PacketUpdateMarcetGui());
+            return;
+        }
         if (marcet.isLimited) {
             boolean notBuy = false;
             Map<ItemStack, Integer> mainItem = new LinkedHashMap<>();
@@ -102,21 +111,13 @@ public class SPacketTraderMarketBuy extends PacketServerBasic {
             marcet.money += dm.sellMoney;
             if (!deal.isCase()) { marcet.removeInventoryItems(mainItem); }
         }
-        npc = null;
-        Entity entity = player.level().getEntity(npcID);
-        if (entity instanceof EntityNPCInterface npcIn) { npc = npcIn; }
-
         if (!player.isCreative()) {
-            if (notGiveItem) {
-                if (npc != null) { EventHooks.onNPCRole(npc, new RoleEvent.TradeFailedEvent(player, npc.wrappedNPC, dm.main, dm.buyItems)); }
-                Packets.send(player, new PacketUpdateMarcetGui());
-                return;
-            }
             data.game.addMoney(-1 * dm.buyMoney); // remove money
             data.game.addDonat(-1 * dm.buyDonat); // remove donat
             // Del Items
             for (ItemStack st : dm.buyItems.keySet()) { Util.instance.removeItem(player, st, dm.buyItems.get(st), dm.ignoreDamage, dm.ignoreNBT); }
         }
+        int totalCount = dm.count;
         boolean bo;
         if (deal.isCase()) {
             List<ItemStack> addedTo = new ArrayList<>();
@@ -140,22 +141,23 @@ public class SPacketTraderMarketBuy extends PacketServerBasic {
         else {
             bo = true;
             ItemStack stack = dm.main.copy();
-            if (dm.count > dm.main.getMaxStackSize()) {
-                while (dm.count > 0) {
+            if (totalCount > dm.main.getMaxStackSize()) {
+                int remaining = totalCount;
+                while (remaining > 0) {
                     stack = dm.main.copy();
-                    stack.setCount(Math.min(dm.count, dm.main.getMaxStackSize()));
-                    dm.count -= dm.main.getMaxStackSize();
+                    stack.setCount(Math.min(remaining, dm.main.getMaxStackSize()));
+                    remaining -= dm.main.getMaxStackSize();
                     spawnItem(stack);
                 }
             }
             else {
-                stack.setCount(dm.count);
+                stack.setCount(totalCount);
                 spawnItem(stack);
             }
         }
         if (bo) {
-            if (deal.getMaxCount() != 0) { deal.setAmount(deal.getAmount() - dm.count); }
-            if (CustomNpcs.SendMarcetInfo) { player.sendSystemMessage(Component.translatable("mes.market.buy", dm.main.getDisplayName() + " x" + dm.count)); }
+            if (deal.getMaxCount() != 0) { deal.setAmount(deal.getAmount() - totalCount); }
+            if (CustomNpcs.SendMarcetInfo) { player.sendSystemMessage(Component.translatable("mes.market.buy", dm.main.getDisplayName() + " x" + totalCount)); }
             NoppesUtilServer.playSound(player, SoundEvents.ITEM_PICKUP, 0.2f, ((player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.7f + 1.0f) * 2.0f);
             Util.instance.updatePlayerInventory(player);
             data.game.addMarkupXP(marcet.getId(), 5 * count);

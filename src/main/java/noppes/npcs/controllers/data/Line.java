@@ -8,12 +8,12 @@ import noppes.npcs.api.entity.data.ILine;
 public class Line implements ILine {
 
    public static Line formatTarget(Line lineIn, LivingEntity entity) {
+      Line line = lineIn.copy();
       if (entity != null) {
-         Line line = lineIn.copy();
          if (entity instanceof Player) { line.text = line.text.replace("@target", entity.getDisplayName().getString()); }
          else { line.text = line.text.replace("@target", entity.getName().getString()); }
       }
-      return lineIn;
+      return line;
    }
 
    protected String text = "";

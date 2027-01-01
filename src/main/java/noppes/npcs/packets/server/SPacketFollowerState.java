@@ -49,7 +49,7 @@ public class SPacketFollowerState extends PacketServerBasic {
             if (role.owner.getName().equals(player.getName())) { role.isFollowing = !role.isFollowing; }
             Packets.send(player, new PacketGuiData(npc.role.save(new CompoundTag())));
          }
-         else {
+         else if (role.owner.getName().equals(player.getName())) {
             RoleEvent.FollowerFinishedEvent event = new RoleEvent.FollowerFinishedEvent(role.owner, npc.wrappedNPC);
             EventHooks.onNPCRole(npc, event);
             role.owner.sendSystemMessage(Component.translatable(NoppesStringUtils.formatText(role.dialogFired, role.owner, npc)));

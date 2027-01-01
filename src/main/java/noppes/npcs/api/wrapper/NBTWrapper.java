@@ -154,7 +154,7 @@ public class NBTWrapper implements INbt {
                break;
             }
             case 4: {
-               nbts[i] = (short) ((LongTag) list.get(i)).value();
+               nbts[i] = ((LongTag) list.get(i)).value();
                break;
             }
             case 5: {
@@ -228,11 +228,14 @@ public class NBTWrapper implements INbt {
       } else if (value instanceof Boolean) {
          if (type < 0 || type == 1) { return ByteTag.valueOf((Boolean) value); }
       } else if (value instanceof Byte) {
-         if (type < 0 || type == 2) { return ByteTag.valueOf((Byte) value); }
+         // Tag 真实编号 ByteTag=1 ShortTag=2 IntTag=3 LongTag=4
+         if (type < 0 || type == 1) { return ByteTag.valueOf((Byte) value); }
       } else if (value instanceof Integer) {
          if (type < 0 || type == 3) { return IntTag.valueOf((Integer) value); }
       } else if (value instanceof Short) {
-         if (type < 0 || type == 4) { return ShortTag.valueOf((Short) value); }
+         if (type < 0 || type == 2) { return ShortTag.valueOf((Short) value); }
+      } else if (value instanceof Long) {
+         if (type < 0 || type == 4) { return LongTag.valueOf((Long) value); }
       } else if (value instanceof Float) {
          if (type < 0 || type == 5) { return FloatTag.valueOf((Float) value); }
       } else if (value instanceof Double) {
@@ -295,7 +298,13 @@ public class NBTWrapper implements INbt {
 
    @Override
    public INbt getCompound(String key) {
-      return new NBTWrapper(compound.getCompound(key).orElseGet(CompoundTag::new));
+      CompoundTag tag = compound.getCompound(key).orElse(null);
+      if (tag == null) {
+         // 新标签必须挂回父标签 否则写入丢失
+         tag = new CompoundTag();
+         compound.put(key, tag);
+      }
+      return new NBTWrapper(tag);
    }
 
    @Override

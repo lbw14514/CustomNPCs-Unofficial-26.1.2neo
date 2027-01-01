@@ -47,7 +47,9 @@ public class CustomGuiTextFieldWrapper extends CustomGuiComponentWrapper impleme
    public int getInteger() {
       if (type == 0) { throw new CustomNPCsException("Character Type 0 doesnt convert to integer"); }
       if (text.isEmpty()) { return Math.max(min, 0); }
-      return type == 1 ? Integer.parseInt(text) : Integer.parseInt(text, 16);
+      if (type == 2) { return Integer.parseInt(text, 16); }
+      if (type == 3) { return (int) Double.parseDouble(text); }
+      return Integer.parseInt(text);
    }
 
    @Override
@@ -77,16 +79,19 @@ public class CustomGuiTextFieldWrapper extends CustomGuiComponentWrapper impleme
    }
 
    public CustomGuiTextFieldWrapper setFloat(float value) {
-      if (type != 0 && type != 2) {
-         value = Math.max((float)min, value);
-         value = Math.min((float)max, value);
-         if (type == 1) {
-            text = "" + value;
-         }
-         return this;
-      } else {
+      if (type == 0) {
          throw new CustomNPCsException("Character Type 0 doesnt support setFloat");
       }
+      value = Math.max((float)min, value);
+      value = Math.min((float)max, value);
+      if (type == 1) {
+         text = String.valueOf((int) value);
+      } else if (type == 2) {
+         text = String.format("%01x", (int) value);
+      } else {
+         text = "" + value;
+      }
+      return this;
    }
 
    public int getColor() { return color; }

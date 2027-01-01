@@ -75,7 +75,10 @@ public class DataElement implements IDataElement {
             }
             return c0.getDeclaringClass() == c1.getDeclaringClass();
         }
-        return equals(objectIn);
+        else if (object instanceof Class<?> c0) {
+            return objectIn instanceof Class<?> c1 && c0 == c1;
+        }
+        return java.util.Objects.equals(object, objectIn);
     }
 
     @Override

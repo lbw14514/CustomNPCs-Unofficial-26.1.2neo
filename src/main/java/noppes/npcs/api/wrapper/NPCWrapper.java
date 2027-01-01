@@ -244,6 +244,7 @@ public class NPCWrapper<T extends EntityNPCInterface> extends EntityLivingWrappe
             if (dialogs.containsKey(dialogId)) { dialog = dialogs.get(dialogId); }
             break;
          }
+         s++;
       }
       return dialog;
    }

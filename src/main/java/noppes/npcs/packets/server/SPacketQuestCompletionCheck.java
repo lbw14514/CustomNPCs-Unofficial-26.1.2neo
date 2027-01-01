@@ -100,7 +100,15 @@ public class SPacketQuestCompletionCheck extends PacketServerBasic {
                      break;
                   }
                   case ONE_SELECT: {
-                     if (!selectStack.isEmpty()) { itemRewards.add(Objects.requireNonNull(NpcAPI.Instance()).getIItemStack(selectStack)); }
+                     // selectStack 来自客户端 只接受本次奖励池里完全一致的一项
+                     if (selectStack != null && !selectStack.isEmpty()) {
+                        for (IItemStack reward : createRewardItems) {
+                           if (ItemStack.matches(selectStack, reward.getMCItemStack())) {
+                              itemRewards.add(Objects.requireNonNull(NpcAPI.Instance()).getIItemStack(selectStack));
+                              break;
+                           }
+                        }
+                     }
                      break;
                   }
                   default: {
@@ -139,7 +147,7 @@ public class SPacketQuestCompletionCheck extends PacketServerBasic {
             PlayerQuestController.setQuestFinished(quest, player);
             Quest nextQuest = (QuestController.instance == null) ? null : QuestController.instance.quests.get(event.nextQuestId);
             if (nextQuest != null) {
-               PlayerQuestController.addActiveQuest(quest.getNextQuest(), player, false);
+               PlayerQuestController.addActiveQuest(nextQuest, player, false);
             }
             Packets.send(player, new PacketAchievement(Component.translatable("quest.finished"), Component.translatable(quest.title), 2, new CompoundTag()));
             Packets.send(player, new PacketChat(Component.translatable("quest.finished").append(":").append(Component.translatable(quest.title))));

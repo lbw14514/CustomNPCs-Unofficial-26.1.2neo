@@ -18,7 +18,9 @@ public class BlockData {
 
    public static @Nonnull BlockData getData(@Nonnull Level level, @Nonnull CompoundTag compound) {
       BlockPos pos = new BlockPos(compound.getIntOr("BuildX", 0), compound.getIntOr("BuildY", 0), compound.getIntOr("BuildZ", 0));
-      BlockState state = NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK), compound.getCompoundOrEmpty("BlockState"));
+      // 旧版存档写入的是 Block 键 优先读新键
+      CompoundTag stateTag = compound.contains("BlockState") ? compound.getCompoundOrEmpty("BlockState") : compound.getCompoundOrEmpty("Block");
+      BlockState state = NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK), stateTag);
       CompoundTag tile = null;
       if (compound.contains("Tile")) { tile = compound.getCompoundOrEmpty("Tile"); }
       return new BlockData(pos, state, tile);
@@ -40,7 +42,7 @@ public class BlockData {
       compound.putInt("BuildX", pos.getX());
       compound.putInt("BuildY", pos.getY());
       compound.putInt("BuildZ", pos.getZ());
-      compound.put("Block", NbtUtils.writeBlockState(state));
+      compound.put("BlockState", NbtUtils.writeBlockState(state));
       if (tile != null) { compound.put("Tile", tile); }
       return compound;
    }

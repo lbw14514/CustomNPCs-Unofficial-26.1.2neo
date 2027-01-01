@@ -409,7 +409,7 @@ public class Deal implements IDeal, IDropSetData {
     @Override
     public void setCaseSound(Identifier sound) {
         if ((caseSound != null && !caseSound.equals(sound)) || (caseSound == null && sound != null)) {
-            caseObjModel = sound;
+            caseSound = sound;
             update = true;
         }
     }

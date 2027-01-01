@@ -294,9 +294,6 @@ public class MusicController {
       playingMusic = null;
    }
 
-   @SuppressWarnings("unused")
-   public void checkBards(LocalPlayer player) { }
-
    public void setNewPosSong(Identifier resource, double x, double y, double z) {
       if (resource != null) {
          for (MusicData music : new ArrayList<>(ClientTickHandler.musics)) {

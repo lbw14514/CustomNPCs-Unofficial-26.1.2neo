@@ -92,7 +92,7 @@ implements IMinecraft {
             y = minecraft.player != null ? (float) minecraft.player.getY() + 0.5f : 0.0f;
             z = minecraft.player != null ? (float) minecraft.player.getZ() : 0.0f;
         }
-        getSoundHandler().play(new SimpleSoundInstance(Identifier.parse(sound), SoundSource.RECORDS, volume, pitch, SoundInstance.createUnseededRandom(), isLooping, 0, aType, x, y, z, false));
+        getSoundHandler().play(new SimpleSoundInstance(Identifier.parse(sound), cat, volume, pitch, SoundInstance.createUnseededRandom(), isLooping, 0, aType, x, y, z, false));
     }
 
     @Override

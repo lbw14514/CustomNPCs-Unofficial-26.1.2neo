@@ -331,12 +331,7 @@ public class ItemScriptedWrapper extends ItemStackWrapper implements IItemScript
    }
 
    public void saveScriptData() {
-      CompoundTag c = StackNbt.getTag(item);
-      if (c == null) {
-         StackNbt.setTag(item, c = new CompoundTag());
-      }
-
-      c.put("ScriptedData", getScriptNBT(new CompoundTag()));
+      StackNbt.updateTag(item, c -> c.put("ScriptedData", getScriptNBT(new CompoundTag())));
    }
 
    public void loadScriptData() {

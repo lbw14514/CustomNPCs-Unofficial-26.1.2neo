@@ -11,11 +11,13 @@ import noppes.npcs.entity.EntityNPCInterface;
 
 public class EntityAINpcPanic extends Goal {
 
+   private static final int MaxPanicTicks = 200; // 防止寻路卡住时一直占着移动标记
    private final EntityNPCInterface npc;
    private final float speed;
    private double randPosX;
    private double randPosY;
    private double randPosZ;
+   private int panicTicks;
 
    public EntityAINpcPanic(EntityNPCInterface npcIn, float runSpeed) {
       npc = npcIn;
@@ -40,9 +42,19 @@ public class EntityAINpcPanic extends Goal {
    }
 
    @Override
-   public void start() { npc.getNavigation().moveTo(randPosX, randPosY, randPosZ, speed); }
+   public void start() {
+      panicTicks = 0;
+      npc.getNavigation().moveTo(randPosX, randPosY, randPosZ, speed);
+   }
 
    @Override
-   public boolean canContinueToUse() { return npc.getTarget() != null && (npc.getNavigation().isDone() || !npc.isMoving()); }
+   public void tick() { ++panicTicks; }
+
+   @Override
+   public boolean canContinueToUse() {
+      // 到达或超时后结束 威胁仍在时下一 tick 会重新选点继续逃
+      return panicTicks < MaxPanicTicks && !npc.getNavigation().isDone() &&
+              (npc.getTarget() != null || npc.isOnFire());
+   }
 
 }

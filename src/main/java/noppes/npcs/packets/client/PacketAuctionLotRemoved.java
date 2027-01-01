@@ -14,20 +14,20 @@ public class PacketAuctionLotRemoved extends PacketBasic {
 
     protected static int channelId;
     protected final int auctionId;
-    protected final int lotId;
+    protected final long lotId;
 
-    public PacketAuctionLotRemoved(int auctionIdIn, int lotIdIn) {
+    public PacketAuctionLotRemoved(int auctionIdIn, long lotIdIn) {
         auctionId = auctionIdIn;
         lotId = lotIdIn;
     }
 
     public static void encode(PacketAuctionLotRemoved msg, FriendlyByteBuf buf) {
         buf.writeInt(msg.auctionId);
-        buf.writeInt(msg.lotId);
+        buf.writeLong(msg.lotId);
     }
 
     public static PacketAuctionLotRemoved decode(FriendlyByteBuf buf) {
-        return new PacketAuctionLotRemoved(buf.readInt(), buf.readInt());
+        return new PacketAuctionLotRemoved(buf.readInt(), buf.readLong());
     }
 
     @Override

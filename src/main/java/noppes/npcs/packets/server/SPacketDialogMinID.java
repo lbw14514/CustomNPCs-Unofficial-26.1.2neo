@@ -52,7 +52,8 @@ public class SPacketDialogMinID extends PacketServerBasic {
             break;
         }
         CompoundTag compound = new CompoundTag();
-        compound.putInt("MinimumID", id);
+        // 客户端只在 MinimumID 与当前 id 不同时才执行换 id
+        compound.putInt("MinimumID", idNow);
         Packets.send(player, new PacketGuiData(compound));
         CustomNpcs.debugData.end("Packets");
     }

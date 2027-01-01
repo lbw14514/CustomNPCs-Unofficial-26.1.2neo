@@ -593,8 +593,8 @@ public class DropSet implements Container, ICustomDrop {
     public void load(CompoundTag nbtDS) {
         item = StackNbt.load(nbtDS.getCompoundOrEmpty("Item"));
         chance = nbtDS.getDoubleOr("Chance", 0.0d);
-        if (nbtDS.contains("LootMode")) { lootMode = nbtDS.getBooleanOr("LootMode", false) ? 1 : 0;}
-        else if (nbtDS.contains("LootMode")) { lootMode = nbtDS.getIntOr("LootMode", 0);}
+        // getIntOr 同时兼容新 int 与旧 bool 标签
+        if (nbtDS.contains("LootMode")) { lootMode = nbtDS.getIntOr("LootMode", 0); }
         tiedToLevel = nbtDS.getBooleanOr("TiedToLevel", false);
         if (nbtDS.contains("Availability")) { availability.load(nbtDS.getCompoundOrEmpty("Availability")); }
         else if (nbtDS.contains("Availability")) { // OLD

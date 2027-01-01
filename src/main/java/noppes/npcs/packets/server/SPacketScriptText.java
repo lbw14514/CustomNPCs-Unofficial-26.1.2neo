@@ -18,7 +18,8 @@ import java.util.Map;
 public class SPacketScriptText extends PacketServerBasic {
 
     protected static int channelId;
-    protected static final Map<Integer, String[]> data = new HashMap<>();
+    // 键为 玩家UUID:type:tab 避免多人或多脚本类型同 tab 共用分片缓冲
+    protected static final Map<String, String[]> data = new HashMap<>();
     public static Map<Integer, IScriptHandler> handlers = new HashMap<>();
 
     private final int type;
@@ -71,11 +72,21 @@ public class SPacketScriptText extends PacketServerBasic {
             }
             else {
                 IScriptHandler handler = handlers.get(type);
-                if (!data.containsKey(tab)) { data.put(tab, new String[maxIDs]); }
-                data.get(tab)[id] = part;
+                if (id < 0 || id >= maxIDs) {
+                    CustomNpcs.debugData.end("Packets");
+                    return;
+                }
+                String key = player.getUUID() + ":" + type + ":" + tab;
+                String[] parts = data.get(key);
+                // id 回到 0 视为新一次上传 清掉上次中断留下的半成品
+                if (parts == null || parts.length != maxIDs || id == 0) {
+                    parts = new String[maxIDs];
+                    data.put(key, parts);
+                }
+                parts[id] = part;
                 boolean done = true;
                 StringBuilder total = new StringBuilder();
-                for (String str : data.get(tab)) {
+                for (String str : parts) {
                     if (str == null) {
                         done = false;
                         break;
@@ -99,7 +110,7 @@ public class SPacketScriptText extends PacketServerBasic {
                             }
                         }
                     }
-                    data.remove(tab);
+                    data.remove(key);
                 }
             }
         }

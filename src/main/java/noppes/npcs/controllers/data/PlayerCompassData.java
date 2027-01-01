@@ -77,14 +77,17 @@ public class PlayerCompassData implements ICompassData, IPlayerData {
         npc = compassNbt.getStringOr("NPCName", "");
         int[] p = compassNbt.getIntArray("BlockPos").orElse(new int[0]);
         if (p.length >= 3) { pos = new BlockPos(p[0], p[1], p[2]); }
-        if (compassNbt.contains("DimensionID")) { // in 1.12.2
+        // 1.12.2 存整数维度 新版本存字符串 id 按标签类型区分
+        if (compassNbt.getString("DimensionID").isPresent()) {
+            setDimensionID(compassNbt.getStringOr("DimensionID", ""));
+        }
+        else if (compassNbt.contains("DimensionID")) {
             switch (compassNbt.getIntOr("DimensionID", 0)) {
                 case -1: setDimensionID(Level.NETHER.identifier().toString()); break;
                 case 1: setDimensionID(Level.END.identifier().toString()); break;
                 default: setDimensionID(Level.OVERWORLD.identifier().toString()); break;
             }
         }
-        else { setDimensionID(compassNbt.getStringOr("DimensionID", "")); }
         setRange(compassNbt.getIntOr("Range", 0));
         setTaskType(compassNbt.getIntOr("Type", 0));
         isCustomPoint = compassNbt.getBooleanOr("IsCustomPoint", false);

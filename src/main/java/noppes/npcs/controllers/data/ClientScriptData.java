@@ -69,11 +69,11 @@ public class ClientScriptData
 
     public void loadDefaultScripts() {
         if (loadDefault) { return; }
+        File baseDir = new File(CustomNpcs.Dir, "client_default");
         // Stored Data
-        File saveDir = new File(CustomNpcs.Dir, "client_default");
-        if (saveDir.exists() || saveDir.mkdirs()) {
+        if (baseDir.exists() || baseDir.mkdirs()) {
             CompoundTag compound = new CompoundTag();
-            File sData = new File(saveDir, "world_data.json");
+            File sData = new File(baseDir, "world_data.json");
             try {
                 if (!sData.exists()) { Util.instance.saveFile(sData, NBTJsonUtil.Convert(new CompoundTag())); }
                 else { compound = NBTJsonUtil.LoadFile(sData); }
@@ -89,15 +89,19 @@ public class ClientScriptData
         }
         // Modules
         String language = getLanguage().toLowerCase();
-        saveDir = new File(saveDir, language);
+        File saveDir = new File(baseDir, language);
         if (saveDir.exists() || saveDir.mkdirs()) {
             ScriptController.Instance.clients.clear();
             ScriptController.Instance.clientSizes.clear();
             ScriptController.Instance.loadDir(saveDir, "", ScriptController.Instance.languages.get(Util.instance.deleteColor(getLanguage())), false, true);
             LogWriter.debug("Load default client modules - "+ScriptController.Instance.clients.size());
             // Main tab
-            saveDir = new File(CustomNpcs.Dir, "client_default");
-            File file = new File(saveDir, "client_scripts.json");
+            File file = new File(baseDir, "client_scripts.json");
+            // 旧版曾把主标签误写进语言目录 这里兼容读取
+            if (!file.exists()) {
+                File legacyFile = new File(saveDir, "client_scripts.json");
+                if (legacyFile.exists()) { file = legacyFile; }
+            }
             try {
                 if (!file.exists()) {
                     Util.instance.saveFile(file, NBTJsonUtil.Convert(save(new CompoundTag())));
@@ -123,11 +127,11 @@ public class ClientScriptData
     }
 
     public void saveDefaultScripts() {
+        File baseDir = new File(CustomNpcs.Dir, "client_default");
         // Stored Data
-        File saveDir = new File(CustomNpcs.Dir, "client_default");
-        if (saveDir.exists() || saveDir.mkdirs()) {
+        if (baseDir.exists() || baseDir.mkdirs()) {
             try {
-                Util.instance.saveFile(new File(saveDir, "world_data.json"), NBTJsonUtil.Convert(storedData.getNbt().getMCNBT()));
+                Util.instance.saveFile(new File(baseDir, "world_data.json"), NBTJsonUtil.Convert(storedData.getNbt().getMCNBT()));
                 LogWriter.debug("Save Default Client stored data - done");
             } catch (Exception e) {
                 LogWriter.error("Error Default saving: \"world_data.json\"", e);
@@ -136,13 +140,13 @@ public class ClientScriptData
         // Modules
         if (!ScriptController.Instance.clients.isEmpty()) {
             String language = getLanguage().toLowerCase();
-            saveDir = new File(saveDir, language);
-            if (saveDir.exists() || saveDir.mkdirs()) {
+            File moduleDir = new File(baseDir, language);
+            if (moduleDir.exists() || moduleDir.mkdirs()) {
                 for (String name : ScriptController.Instance.clients.keySet()) {
                     try {
-                        File f = new File(saveDir, name);
+                        File f = new File(moduleDir, name);
                         if (!f.getParentFile().exists() && !f.getParentFile().mkdirs()) { continue; }
-                        Util.instance.saveFile(new File(saveDir, name), ScriptController.Instance.clients.get(name));
+                        Util.instance.saveFile(new File(moduleDir, name), ScriptController.Instance.clients.get(name));
                     } catch (Exception e) {
                         LogWriter.error("Error Default saving: " + name, e);
                     }
@@ -164,7 +168,7 @@ public class ClientScriptData
             }
             nbt.put("Constants", constants);
             nbt.put("Functions", functions);
-            Util.instance.saveFile(new File(saveDir, "client_scripts.json"), NBTJsonUtil.Convert(nbt));
+            Util.instance.saveFile(new File(baseDir, "client_scripts.json"), NBTJsonUtil.Convert(nbt));
             LogWriter.debug("Save Default Client scripts - done");
         }
         catch (Exception e) { LogWriter.error("Error Default saving: \"client_scripts.json\"", e); }

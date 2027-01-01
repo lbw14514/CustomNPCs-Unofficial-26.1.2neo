@@ -1,6 +1,5 @@
 package noppes.npcs.controllers;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -9,9 +8,12 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.loading.FMLEnvironment;
 import noppes.npcs.CustomNpcs;
 import noppes.npcs.api.gui.IDimensionGetter;
 import noppes.npcs.controllers.data.DimensionData;
+import noppes.npcs.dimensions.DimensionHandler;
 import noppes.npcs.shared.common.util.LogWriter;
 
 import javax.annotation.Nonnull;
@@ -43,7 +45,17 @@ public class DimensionController {
             CompoundTag nbt = compound.getListOrEmpty("Data").getCompoundOrEmpty(i);
             data.put(nbt.getStringOr("id", ""), new DimensionData(nbt));
         }
-        if (Minecraft.getInstance().screen instanceof IDimensionGetter gui) { gui.resetDimension(); }
+        refreshClientDimensionGui();
+    }
+
+    private static void refreshClientDimensionGui() {
+        if (FMLEnvironment.getDist() != Dist.CLIENT) { return; }
+        // 专用服务端没有 Minecraft 客户端类，反射隔离避免类加载报错
+        try {
+            Object minecraft = Class.forName("net.minecraft.client.Minecraft").getMethod("getInstance").invoke(null);
+            Object screen = minecraft.getClass().getField("screen").get(minecraft);
+            if (screen instanceof IDimensionGetter gui) { gui.resetDimension(); }
+        } catch (Throwable ignored) { }
     }
 
     public static void save() {
@@ -95,67 +107,19 @@ public class DimensionController {
 
 
     public static void deleteDimension(ServerPlayer player, ResourceKey<Level> dimensionID) {
-        /*
-        if (dimensionID <= 100 || !dimensionInfo.containsKey(dimensionID)) {
-            if (sender != null) {
-                if (toBeDeleted.containsKey(dimensionID)) {
-                    sender.sendMessage(new TextComponentTranslation("message.dimensions.err.del"));
-                } else if (!dimensionInfo.containsKey(dimensionID)) {
-                    sender.sendMessage(new TextComponentTranslation("message.dimensions.err.notmod"));
-                }
-            }
-            return;
-        }
-        World worldObj = DimensionManager.getWorld(dimensionID);
-        if (!worldObj.playerEntities.isEmpty()) {
-            WorldServer world = Objects.requireNonNull(sender.level().getServer()).getWorld(0);
-            BlockPos coords = world.getSpawnCoordinate();
-            if (coords == null) {
-                coords = world.getSpawnPoint();
-                if (!world.isAirBlock(coords)) {
-                    coords = world.getTopSolidOrLiquidBlock(coords);
-                } else {
-                    while (world.isAirBlock(coords) && coords.getY() > 0) {
-                        coords = coords.down();
-                    }
-                    if (coords.getY() == 0) {
-                        coords = world.getTopSolidOrLiquidBlock(coords);
-                    }
-                }
-            }
-            List<EntityPlayerMP> players = new ArrayList<>();
-            for (EntityPlayer player : worldObj.playerEntities) {
-                if (!(player instanceof EntityPlayerMP)) {
-                    continue;
-                }
-                player.sendMessage(new TextComponentTranslation("message.dimensions.tp.isdelete"));
-                players.add((EntityPlayerMP) player);
-            }
-            for (EntityPlayerMP player : players) {
-                SPacketDimensionTeleport.teleportPlayer(player, 0, coords.getX(), coords.getY(), coords.getZ(),
-                        player.rotationYaw, player.rotationPitch);
-            }
-        }
-        Entity entitySender = null;
-        if (sender != null) { entitySender = sender.getCommandSenderEntity(); }
-        toBeDeleted.put(dimensionID, entitySender != null ? entitySender.getUniqueID() : null);
-        DimensionManager.unloadWorld(dimensionID);
-        List<WorldServer> list = new ArrayList<>();
-        for (WorldServer w : CustomNpcs.Server.worlds) {
-            if (w.provider.getDimension() != dimensionID) {
-                list.add(w);
-            }
-        }
-        if (CustomNpcs.Server.worlds.length != list.size()) { CustomNpcs.Server.worlds = list.toArray(new WorldServer[0]); }
-        */
+        if (dimensionID == null || CustomNpcs.Server == null) { return; }
+        // 实际标记与卸载逻辑已迁到 DimensionHandler 的 SavedData
+        DimensionHandler.getInstance().deleteDimension(player, dimensionID);
     }
 
     public static void restoreDimension(ServerPlayer player, ResourceKey<Level> dimension) {
-
+        if (dimension == null || CustomNpcs.Server == null) { return; }
+        DimensionHandler.getInstance().restoreDimension(player, dimension);
     }
 
     public static boolean isDelete(ResourceKey<Level> id) {
-        return false;
+        if (id == null || CustomNpcs.Server == null) { return false; }
+        return DimensionHandler.getInstance().isDelete(id);
     }
 
 }

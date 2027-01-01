@@ -5,7 +5,10 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -23,6 +26,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -146,8 +150,27 @@ public class BlockScriptedDoor extends BlockNpcDoorInterface {
    public void setOpen(Entity entity, Level worldIn, @Nonnull BlockState state, @Nonnull BlockPos pos, boolean open) {
       TileScriptedDoor tile = (TileScriptedDoor)worldIn.getBlockEntity(pos);
       if (tile == null || !EventHooks.onScriptBlockDoorToggle(tile)) {
-         super.setOpen(entity, worldIn, state, pos, open);
+         // 复制原版 setOpen 但用自定义音效替换默认门声 原版 playSound 是 private 无法单独覆盖
+         if (!state.is(this) || state.getValue(DoorBlock.OPEN) == open) { return; }
+         worldIn.setBlock(pos, state.setValue(DoorBlock.OPEN, open), 10);
+         playDoorSound(entity, worldIn, pos, open, tile);
+         worldIn.gameEvent(entity, open ? GameEvent.BLOCK_OPEN : GameEvent.BLOCK_CLOSE, pos);
       }
+   }
+
+   private void playDoorSound(@Nullable Entity entity, Level level, BlockPos pos, boolean open, @Nullable TileScriptedDoor tile) {
+      float pitch = level.getRandom().nextFloat() * 0.1F + 0.9F;
+      String custom = tile == null ? "" : tile.getSound(open);
+      if (!custom.isEmpty()) {
+         try {
+            level.playSound(entity, pos, SoundEvent.createVariableRangeEvent(Identifier.parse(custom)), SoundSource.BLOCKS, 1.0F, pitch);
+            return;
+         }
+         catch (Exception ignored) {
+            // 非法音效 id 回退默认门声
+         }
+      }
+      level.playSound(entity, pos, open ? type().doorOpen() : type().doorClose(), SoundSource.BLOCKS, 1.0F, pitch);
    }
 
    @Override

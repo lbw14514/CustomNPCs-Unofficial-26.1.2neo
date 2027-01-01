@@ -20,12 +20,10 @@ public class PlayerScriptData extends BaseScriptData {
 
    protected static final Map<ServerPlayer, List<ScriptContainer>> PLAYER_CASH = new HashMap<>();
    protected static final TreeMap<Long, String> console = new TreeMap<>();
-   protected static final List<Integer> errored = new ArrayList<>();
 
    @Override
    public void clear() {
       console.clear();
-      errored.clear();
       scripts.clear();
       PLAYER_CASH.clear();
    }
@@ -51,14 +49,16 @@ public class PlayerScriptData extends BaseScriptData {
               playerEvent.player == null ||
               !(playerEvent.player.getMCEntity() instanceof ServerPlayer player)) { return; }
       if (ScriptController.Instance.lastLoaded > lastInited) {
-         errored.clear();
          lastInited = ScriptController.Instance.lastLoaded;
          if (!type.equals(EnumScriptType.INIT.function)) {
-            for (ServerPlayer pl : PLAYER_CASH.keySet()) {
-               PLAYER_CASH.get(pl).clear();
+            // 模板已变化 丢弃旧克隆后重建并重新触发 init
+            List<ServerPlayer> players = new ArrayList<>(PLAYER_CASH.keySet());
+            PLAYER_CASH.clear();
+            for (ServerPlayer pl : players) {
                EventHooks.onPlayerInit(new PlayerEvent.InitEvent(PlayerData.get(pl).getIPlayer()));
             }
          }
+         else { PLAYER_CASH.clear(); }
       } // init event
       if (!PLAYER_CASH.containsKey(player)) {
          ArrayList<ScriptContainer> list = new ArrayList<>();
@@ -73,12 +73,12 @@ public class PlayerScriptData extends BaseScriptData {
          }
       } // create cash to player
       if (PLAYER_CASH.containsKey(player)) {
-         ScriptContainer script;
-         for(int i = 0; i < PLAYER_CASH.get(player).size(); ++i) {
-            if (!errored.contains(i)) {
-               script = scripts.get(i);
+         List<ScriptContainer> cash = PLAYER_CASH.get(player);
+         for(int i = 0; i < cash.size(); ++i) {
+            ScriptContainer script = cash.get(i);
+            // 用克隆实例自身的错误状态 避免一个玩家报错影响其他人
+            if (!script.isErrored()) {
                script.run(type, event);
-               if (script.isErrored()) { errored.add(i); }
                for (Entry<Long, String> entry : script.console.entrySet()) {
                   if (!console.containsKey(entry.getKey())) { console.put(entry.getKey(), " tab " + (i + 1) + ":\n" + entry.getValue()); }
                }

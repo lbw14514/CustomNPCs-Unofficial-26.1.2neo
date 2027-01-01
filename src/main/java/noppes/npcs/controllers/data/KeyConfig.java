@@ -3,6 +3,7 @@ package noppes.npcs.controllers.data;
 import java.util.List;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.nbt.CompoundTag;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -58,8 +59,8 @@ public class KeyConfig implements IKeySetting {
     public Object getMCKeyBinding() {
         if (parent == null) {
             try {
-                Class<?> cls = Class.forName("net.minecraft.client.KeyMapping");
-                parent = cls.getConstructor(String.class, int.class, String.class).newInstance("", 0, "");
+                // 26.1 KeyMapping 必须带 KeyMapping.Category 分类 旧字符串分类不可用 统一复用原版 GAMEPLAY 分类
+                parent = new KeyMapping(name, InputConstants.Type.KEYSYM, keyId, KeyMapping.Category.GAMEPLAY);
             }
             catch (Exception ignored) { }
         }
@@ -72,9 +73,9 @@ public class KeyConfig implements IKeySetting {
                 KeyMappingCompat.setKey(parent, key);
                 KeyMappingCompat.setDefaultKey(parent, key);
             }
-            KeyMappingCompat.setName(parent, name);
             KeyMappingCompat.setCategory(parent, category);
             if (!oldName.equals(name)) {
+                KeyMappingCompat.setName(parent, name);
                 KeyMappingCompat.getAll().remove(oldName);
                 ClientProxy.addKeyToAll(name, parent);
             }

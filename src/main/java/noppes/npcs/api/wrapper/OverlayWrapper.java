@@ -101,7 +101,7 @@ public class OverlayWrapper implements IOverlay {
             continue;
          }
 
-         component.fromNbt(iNbt);
+         component.fromNbt(new NBTWrapper(compound));
          components.put(component.getId(), component);
       }
 

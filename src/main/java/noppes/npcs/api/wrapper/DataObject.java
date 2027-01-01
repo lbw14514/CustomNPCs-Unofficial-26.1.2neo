@@ -183,7 +183,7 @@ public class DataObject implements IDataObject {
         try { id = (int) index; } catch (Exception ignored) {
             try { id = Integer.parseInt(index.toString()); } catch (Exception ignored1) { return null; }
         }
-        if (id > 0) {
+        if (id >= 0) {
             for (IDataElement de : list) {
                 if (de.getId() == id) { return de; }
             }
@@ -200,7 +200,7 @@ public class DataObject implements IDataObject {
             try { id = Integer.parseInt(index.toString()); } catch (Exception ignored1) { }
         }
         List<IDataElement> list = getClasses();
-        if (id > 0) {
+        if (id >= 0) {
             for (IDataElement de : list) {
                 if (de.getId() == id) { return de; }
             }
@@ -220,7 +220,7 @@ public class DataObject implements IDataObject {
             try { id = Integer.parseInt(index.toString()); } catch (Exception ignored1) { }
         }
         List<IDataElement> list = getFields();
-        if (id > 0) {
+        if (id >= 0) {
             for (IDataElement de : list) {
                 if (de.getId() == id) { return de; }
             }
@@ -240,7 +240,7 @@ public class DataObject implements IDataObject {
             try { id = Integer.parseInt(index.toString()); } catch (Exception ignored1) { }
         }
         List<IDataElement> list = getMethods();
-        if (id > 0) {
+        if (id >= 0) {
             for (IDataElement de : list) {
                 if (de.getId() == id) { return de; }
             }

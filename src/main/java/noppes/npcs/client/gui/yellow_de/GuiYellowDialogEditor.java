@@ -32,6 +32,7 @@ import noppes.npcs.client.gui.availability.*;
 import noppes.npcs.client.gui.global.SubGuiNpcDialogOption;
 import noppes.npcs.client.gui.player.GuiDialogInteract;
 import noppes.npcs.client.gui.select.SubGuiColorSelector;
+import noppes.npcs.client.gui.select.SubGuiQuestSelection;
 import noppes.npcs.client.gui.util.GuiTooltipUtils;
 import noppes.npcs.client.gui.yellow_de.data.*;
 import noppes.npcs.client.gui.yellow_de.data.nodes.*;
@@ -42,6 +43,7 @@ import noppes.npcs.controllers.data.Availability;
 import noppes.npcs.controllers.data.Dialog;
 import noppes.npcs.controllers.data.DialogCategory;
 import noppes.npcs.controllers.data.DialogOption;
+import noppes.npcs.controllers.data.Quest;
 import noppes.npcs.client.util.MouseCompat;
 import noppes.npcs.packets.Packets;
 import noppes.npcs.packets.server.*;
@@ -929,6 +931,39 @@ public class GuiYellowDialogEditor extends GuiBasic
                 }
             } // rename dialog category
         }
+        else if (category != null && subgui instanceof SubGuiQuestSelection gui) {
+            Quest quest = gui.getQuest();
+            YDEDialog yde_dialog = getSelectedDialog();
+            if (quest != null && yde_dialog == null) {
+                for (YDENode node : YDE_DATA.nodes.values()) {
+                    if (node instanceof YDEDialog dialog && dialog.category.equals(category.category) &&
+                            dialog.dialog != null && dialog.dialog.quest == quest.id) {
+                        yde_dialog = dialog;
+                        break;
+                    }
+                }
+            }
+            if (quest == null || yde_dialog == null || yde_dialog.dialog == null) { return; }
+            yde_dialog.dialog.quest = quest.id;
+            Packets.sendServer(new SPacketDialogSave(category.categoryId, yde_dialog.dialog.save(new CompoundTag())));
+            YDEQuest yde_quest = YDE_DATA.getQuest(yde_dialog.category, quest.id);
+            if (yde_quest == null) {
+                yde_quest = new YDEQuest(YDE_DATA, YDE_DATA.getEmptyNodeId(), yde_dialog.category, quest.id);
+                yde_quest.x = (int) (Math.floor(pos[0] / 10.0f)) * 10;
+                yde_quest.y = (int) (Math.floor(pos[1] / 10.0f)) * 10;
+                YDE_DATA.nodes.put(yde_quest.id, yde_quest);
+            }
+            boolean hasLink = false;
+            for (YDELink link : YDE_DATA.links) {
+                if (link.back == yde_dialog.id && link.next == yde_quest.id) {
+                    hasLink = true;
+                    break;
+                }
+            }
+            if (!hasLink) { YDE_DATA.links.add(new YDELink(yde_dialog.id, yde_quest.id, EnumYDEType.QUEST)); }
+            setActive(yde_quest.id);
+            init();
+        }
     }
 
     @Override
@@ -1307,7 +1342,26 @@ public class GuiYellowDialogEditor extends GuiBasic
     }
 
     private void addNewArea() {
-
+        if (category == null) { return; }
+        StringBuilder t = new StringBuilder(Component.translatable("gui.new").getString());
+        boolean has = true;
+        while (has) {
+            has = false;
+            for (YDENode node : YDE_DATA.nodes.values()) {
+                if (node instanceof YDEArea area && area.category.equals(category.category) &&
+                        area.getTitle().getString().equalsIgnoreCase(t.toString())) {
+                    has = true;
+                    break;
+                }
+            }
+            if (has) { t.append("_"); }
+        }
+        YDEArea yde_area = new YDEArea(YDE_DATA, YDE_DATA.getEmptyNodeId(), category.category, t.toString());
+        yde_area.x = (int) (Math.floor(pos[0] / 10.0f)) * 10;
+        yde_area.y = (int) (Math.floor(pos[1] / 10.0f)) * 10;
+        YDE_DATA.nodes.put(yde_area.id, yde_area);
+        setActive(yde_area.id);
+        init();
     }
 
     private void addNewDialog() {
@@ -1376,7 +1430,10 @@ public class GuiYellowDialogEditor extends GuiBasic
         }
     }
 
-    private void addNewQuest() { }
+    private void addNewQuest() {
+        if (category == null) { return; }
+        setSubGui(new SubGuiQuestSelection(-1));
+    }
 
     private void showExtraMenu() {
         if (category != null) {
@@ -1452,17 +1509,29 @@ public class GuiYellowDialogEditor extends GuiBasic
         }
     }
 
-    public void selectLinks(@Nullable YDEWindowNop window) {
-        if (window != null) {
-            window.setIsFocused(true);
-            for (YDENode node : YDE_DATA.getFromLinks(window.id)) {
-                YDEWindowNop nextWindow = get(node.id, YDEWindowNop.class);
-                if (nextWindow != null) {
-                    addSelect(window.id);
-                    selectLinks(nextWindow);
-                }
+    public void selectLinks(@Nullable YDEWindowNop window) { selectLinks(window, new HashSet<>()); }
+
+    private void selectLinks(@Nullable YDEWindowNop window, Set<Integer> visited) {
+        if (window == null || !visited.add(window.id)) { return; }
+        window.setIsFocused(true);
+        for (YDENode node : YDE_DATA.getFromLinks(window.id)) {
+            YDEWindowNop nextWindow = get(node.id, YDEWindowNop.class);
+            if (nextWindow != null) {
+                addSelect(window.id);
+                selectLinks(nextWindow, visited);
             }
         }
+    }
+
+    private @Nullable YDEDialog getSelectedDialog() {
+        IComponentGui component = getSelect();
+        if (!(component instanceof YDEWindowNop window)) { return null; }
+        if (window.node instanceof YDEDialog dialog) { return dialog; }
+        if (window.node instanceof YDEOption) {
+            List<YDENode> list = YDE_DATA.getToLinks(window.node.id);
+            if (list.size() == 1 && list.get(0) instanceof YDEDialog dialog) { return dialog; }
+        }
+        return null;
     }
 
     private IComponentGui getSelect() {
