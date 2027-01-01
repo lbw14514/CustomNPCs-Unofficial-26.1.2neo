@@ -179,7 +179,11 @@ public class SchematicController {
       InputStream stream = null;
       if (included.contains(name)) {
          Identifier resource = Identifier.fromNamespaceAndPath(CustomNpcs.MODID, "schematics/" + name);
-         Resource ir = CustomNpcs.Server.getServerResources().resourceManager().getResource(resource).orElse(null);
+         // 客户端连专用服时没有本地 MinecraftServer 内置蓝图要从客户端资源管理器读
+         net.minecraft.server.packs.resources.ResourceManager manager = CustomNpcs.Server != null
+                 ? CustomNpcs.Server.getServerResources().resourceManager()
+                 : CustomNpcs.proxy.getResourceManager();
+         Resource ir = manager == null ? null : manager.getResource(resource).orElse(null);
          if (ir != null) {
             try { stream = ir.open(); }
             catch (IOException ignored) {}

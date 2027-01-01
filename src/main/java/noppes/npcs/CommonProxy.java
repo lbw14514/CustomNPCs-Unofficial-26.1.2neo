@@ -73,6 +73,8 @@ public class CommonProxy {
       return null;
    }
 
+   public net.minecraft.server.packs.resources.ResourceManager getResourceManager() { return null; }
+
    public void syncRecipeManager() {
       // 2026-12-19 26.1 RecipeManager 改为 RecipeMap/RecipeDisplay 旧配方表混入访问器已不存在，ClientProxy 也停用了自定义配方书注入，这里保持空实现；注意 mixins.customnpcs.json 里两个旧混入仍注册，需另行处理
    }

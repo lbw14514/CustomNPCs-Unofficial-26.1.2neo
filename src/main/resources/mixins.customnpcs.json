@@ -59,6 +59,7 @@
       "client.gui.screens.recipebook.RecipeBookPageMixin",
       "client.gui.screens.recipebook.RecipeButtonMixin",
       "client.gui.screens.recipebook.GhostRecipeMixin",
+    "client.gui.components.MixinEditBox",
     "client.gui.screens.IConfirmScreenMixin",
     "client.gui.screens.ConfirmScreenMixin",
     "client.gui.multiplayer.JoinMultiplayerScreenMixin",

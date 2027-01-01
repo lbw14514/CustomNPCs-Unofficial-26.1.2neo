@@ -610,6 +610,11 @@ public class ClientProxy extends CommonProxy {
 
    public boolean hasConnection() { return Minecraft.getInstance().getConnection() != null; }
 
+   @Override
+   public net.minecraft.server.packs.resources.ResourceManager getResourceManager() {
+      return Minecraft.getInstance().getResourceManager();
+   }
+
 // 流体模型统一在 FluidClientCompat.onRegisterFluidModels 注册 避免重复注册同一批流体
 
 @SubscribeEvent
