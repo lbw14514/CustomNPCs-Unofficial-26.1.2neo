@@ -5,6 +5,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.gamerules.GameRule;
 import net.minecraft.world.level.material.FlowingFluid;
 import noppes.npcs.api.ICustomElement;
 import noppes.npcs.api.INbt;
@@ -12,10 +13,12 @@ import noppes.npcs.api.wrapper.NBTWrapper;
 import noppes.npcs.fluids.CustomFluid;
 
 import javax.annotation.Nonnull;
+import java.util.HashMap;
 import java.util.function.Supplier;
 
 // WaterFluid or LavaFluid
 public class CustomBlockLiquid extends LiquidBlock implements ICustomElement {
+    public static final HashMap<String, GameRule<Boolean>> gameRules = new HashMap<>();
     protected final @Nonnull CompoundTag nbtData;
     public final @Nonnull Identifier name;
 
