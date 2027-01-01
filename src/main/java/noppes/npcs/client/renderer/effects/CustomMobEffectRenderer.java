@@ -2,7 +2,6 @@ package noppes.npcs.client.renderer.effects;
 
 import net.minecraft.client.renderer.RenderPipelines;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

@@ -265,9 +265,8 @@ public final class ClientItemModelCompat {
          if (trimmed.startsWith("neoforge_TintIndex ") || trimmed.startsWith("forge_TintIndex ")) { continue; }
          result.append(line).append('\n');
          if (trimmed.startsWith("newmtl ")) {
-            String material = trimmed.substring("newmtl ".length()).trim();
-            // 只有屏幕的 block 材质靠染色表现颜色 木柄底色 彩色芯片和未使用的 portal 都应保持原色
-            result.append("neoforge_TintIndex ").append("block".equals(material) ? 0 : -1).append('\n');
+            // 旧版 ItemColor 按默认 tintIndex 0 给整件物品所有材质上色 这里保持整件染色
+            result.append("neoforge_TintIndex 0\n");
          }
       }
       return result.toString();

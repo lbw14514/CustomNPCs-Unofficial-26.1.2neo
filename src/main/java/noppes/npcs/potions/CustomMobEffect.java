@@ -13,11 +13,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import noppes.npcs.CustomNpcs;
 import noppes.npcs.EventHooks;
@@ -25,7 +22,6 @@ import noppes.npcs.api.ICustomElement;
 import noppes.npcs.api.INbt;
 import noppes.npcs.api.event.CustomPotionEvent;
 import noppes.npcs.api.wrapper.NBTWrapper;
-import noppes.npcs.client.renderer.effects.CustomMobEffectRenderer;
 import noppes.npcs.constants.EnumScriptType;
 import noppes.npcs.shared.common.util.LogWriter;
 import noppes.npcs.util.ValueUtil;
@@ -37,9 +33,9 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Consumer;
 
 // MobEffects; OLD: PotionType
+// 2026-12-19 26.1 MobEffect.initializeClient 已移除 客户端渲染扩展改由 ClientEffectCompat 监听 RegisterClientExtensionsEvent 注册
 @EventBusSubscriber(modid = CustomNpcs.MODID)
 public class CustomMobEffect extends MobEffect implements ICustomElement {
 
